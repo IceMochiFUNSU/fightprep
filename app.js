@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.5.0（試作）';
+const APP_VERSION = '0.6.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -852,9 +852,164 @@ function importData(file) {
 }
 
 /* ---------- イベント ---------- */
+/* ---------- ホーム ---------- */
+const FIGHT_DATE = new Date(2027, 0, 17);   // XSTREAM1（日）
+const STRENGTH_KEY = 'fightprep.strength.v1';
+const EX_NAME = {
+  rdl: 'ルーマニアンデッドリフト', bulgarian: 'ブルガリアンスクワット', squat: 'バーベルスクワット', lunge: 'フロントランジ',
+  jump_squat: 'ジャンプスクワット', box_jump: 'ボックスジャンプ', mb_throw: 'メディシンボール回旋投げ', russian_twist: 'ロシアンツイスト',
+  crunch: '腹筋（クランチ）', one_arm_row: 'ワンハンドロウ', bench_press: 'ベンチプレス', bench_dips: 'ベンチディップス',
+  shoulder_press: 'ショルダープレス', side_raise: 'サイドレイズ', front_raise: 'フロントレイズ', arm_curl: 'アームカール',
+};
+// 曜日ごとの予定の種類
+const KIND = {
+  lap:  { short: '外周', name: '朝ラン：外周リピート', desc: '外周を1周ずつ全力→休憩をくり返す。上りの区間タイムも自動で記録', mode: 'lap', btn: '周回リピートで計測する' },
+  hill: { short: '坂',   name: '朝ラン：坂ダッシュ',   desc: '坂で 1分ダッシュ → 30秒休み → 1分ダッシュ。試合と同じリズムで距離を比べる', mode: 'sim', btn: '試合模擬（1分×2）で計測する' },
+  gym:  { short: 'ジム', name: 'キックジム',           desc: '技術・ミット・スパー', check: 'gym' },
+  rest: { short: '休',   name: '休み',                 desc: '回復日。軽いストレッチ程度' },
+};
+const DEFAULT_PLAN = ['gym', 'lap', 'hill', 'lap', 'hill', 'lap', 'gym'];   // 日〜土
+const DOW = '日月火水木金土';
+
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+function planFor(dow) { const p = store.data.settings.plan; return (p && KIND[p[dow]]) ? p[dow] : DEFAULT_PLAN[dow]; }
+function strengthLogs() { try { return (JSON.parse(localStorage.getItem(STRENGTH_KEY)) || { logs: [] }).logs || []; } catch (e) { return []; } }
+
+// 日付ごとの実績：run（実走のみ。デモは除く）・strength・gym
+function doneMap() {
+  const m = {};
+  const add = (k, what) => { (m[k] = m[k] || new Set()).add(what); };
+  store.data.sessions.forEach(s => { if (!s.demo && s.items && s.items.length) add(dayKey(new Date(s.date)), 'run'); });
+  strengthLogs().forEach(l => add(dayKey(new Date(l.date)), 'strength'));
+  const ch = store.data.checks || {};
+  Object.keys(ch).forEach(k => (ch[k] || []).forEach(w => add(k, w)));
+  return m;
+}
+function isDone(done, d, kind) {
+  const s = done[dayKey(d)]; if (!s) return false;
+  if (kind === 'lap' || kind === 'hill') return s.has('run');
+  if (kind === 'gym') return s.has('gym');
+  return false;
+}
+// その週末（土日）に筋トレを記録したか
+function weekendStrength(done, d) {
+  const sat = addDays(d, d.getDay() === 0 ? -1 : 6 - d.getDay());
+  return [sat, addDays(sat, 1)].find(x => done[dayKey(x)] && done[dayKey(x)].has('strength')) || null;
+}
+
+function renderHome() {
+  const today = startOfDay(new Date());
+  const done = doneMap();
+  const days = Math.round((FIGHT_DATE - today) / 864e5);
+
+  $('#hmToday').textContent = `${today.getMonth() + 1}/${today.getDate()}(${DOW[today.getDay()]})`;
+  $('#hmDays').textContent = days > 0 ? days : (days === 0 ? '当日' : '--');
+  // 残りの週末・ジム日（試合前日まで）
+  let we = 0, gymDays = 0;
+  for (let d = today; d < FIGHT_DATE; d = addDays(d, 1)) {
+    if (d.getDay() === 6) we++;
+    if (planFor(d.getDay()) === 'gym') gymDays++;
+  }
+  const weeks = Math.ceil(days / 7);
+  $('#hmMeta').innerHTML = days > 0
+    ? `<span><b>${weeks}</b>週前</span><span>残りの週末 <b>${we}</b>回</span><span>ジム予定 <b>${gymDays}</b>日</span>`
+    : '';
+  // 0〜84日（12週）を基準にバーを描く：満タン＝試合当日
+  $('#hmBar').style.width = Math.max(0, Math.min(100, (1 - days / 84) * 100)) + '%';
+
+  // 今日のメニュー
+  const kind = planFor(today.getDay());
+  const K = KIND[kind];
+  const dk = dayKey(today);
+  let html = `<div class="hm-task ${isDone(done, today, kind) ? 'done' : ''}">
+    <div class="hm-tt"><span class="hm-k k-${kind}">${K.short}</span><b>${K.name}</b>${isDone(done, today, kind) ? '<span class="ok">✓ 記録あり</span>' : ''}</div>
+    <p>${K.desc}</p>
+    ${K.mode ? `<button class="wide hm-go" data-mode="${K.mode}">${K.btn}</button>` : ''}
+    ${K.check ? `<button class="wide hm-chk ${isDone(done, today, kind) ? 'on' : ''}" data-chk="${K.check}">${isDone(done, today, kind) ? '行った ✓（タップで取り消し）' : '行った'}</button>` : ''}
+  </div>`;
+  if (today.getDay() === 0 || today.getDay() === 6) {
+    const ws = weekendStrength(done, today);
+    html += `<div class="hm-task ${ws ? 'done' : ''}">
+      <div class="hm-tt"><span class="hm-k k-str">筋</span><b>筋トレ（土日どちらか）</b>${ws ? `<span class="ok">✓ ${DOW[ws.getDay()]}曜に実施</span>` : ''}</div>
+      <p>${ws ? '今週末の分は記録済み。' : (today.getDay() === 6 ? '今日か明日のどちらかで1回。図鑑から種目を開いて記録すると ✓ が付く。' : '昨日やってなければ今日。図鑑から種目を開いて記録すると ✓ が付く。')}</p>
+      <a class="wide" href="exercise.html">筋トレ図鑑を開く</a>
+    </div>`;
+  }
+  if (days > 0 && days <= 7) html += `<p class="banner">試合週。量は落として、疲れを抜く方向で（目安）。</p>`;
+  $('#hmTodayList').innerHTML = html;
+
+  // 今週（月〜日）
+  const mon = addDays(today, -((today.getDay() + 6) % 7));
+  let wk = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i), dow = d.getDay(), k = planFor(dow);
+    const past = d < today, isT = d.getTime() === today.getTime();
+    const ok = isDone(done, d, k);
+    const str = (dow === 0 || dow === 6) ? weekendStrength(done, d) : null;
+    const strHere = done[dayKey(d)] && done[dayKey(d)].has('strength');
+    const fight = d.getTime() === FIGHT_DATE.getTime();
+    wk += `<div class="hm-d ${isT ? 'today' : ''} ${past ? 'past' : ''}">
+      <small>${DOW[dow]}</small><b>${d.getDate()}</b>
+      ${fight ? '<span class="hm-k k-fight">試合</span>' : `<span class="hm-k k-${k}">${KIND[k].short}</span>`}
+      <i class="${ok ? 'on' : (k === 'rest' ? 'none' : '')}">${k === 'rest' ? '' : (ok ? '●' : '○')}</i>
+      ${(dow === 0 || dow === 6) ? `<span class="hm-s ${strHere ? 'on' : (str ? 'none' : '')}">筋${strHere ? '●' : (str ? '' : '○')}</span>` : (strHere ? '<span class="hm-s on">筋●</span>' : '')}
+    </div>`;
+  }
+  $('#hmWeek').innerHTML = wk;
+
+  // 最近の記録（実走とジム・筋トレをまとめて新しい順）
+  const ev = [];
+  store.data.sessions.filter(s => s.items && s.items.length).forEach(s => {
+    const sm = sessionSummary(s);
+    ev.push({ t: s.date, tag: s.type === 'lap' ? '周回' : '模擬', cls: s.type, main: sm.main, demo: s.demo });
+  });
+  const byDay = {};
+  strengthLogs().forEach(l => { const k = dayKey(new Date(l.date)); (byDay[k] = byDay[k] || { t: l.date, ex: [] }).ex.push(EX_NAME[l.ex] || l.ex); });
+  Object.values(byDay).forEach(v => ev.push({ t: v.t, tag: '筋トレ', cls: 'str', main: `${v.ex.length}種目：${v.ex.slice(0, 3).join('・')}${v.ex.length > 3 ? ' ほか' : ''}` }));
+  Object.keys(store.data.checks || {}).forEach(k => { if ((store.data.checks[k] || []).includes('gym')) { const [y, mo, da] = k.split('-').map(Number); ev.push({ t: new Date(y, mo - 1, da, 12).getTime(), tag: 'ジム', cls: 'gym', main: 'キックジム', dateOnly: true }); } });
+  ev.sort((a, b) => b.t - a.t);
+  $('#hmRecent').innerHTML = ev.length ? ev.slice(0, 5).map(e => {
+    const d = new Date(e.t);
+    const ds = e.dateOnly ? `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})` : fmtDate(e.t);
+    return `<div class="hm-r"><span class="tag ${e.cls}">${e.tag}</span>${e.demo ? '<span class="tag demo">デモ</span>' : ''}<b>${esc(e.main)}</b><small>${ds}</small></div>`;
+  }).join('') : '<p class="empty" style="padding:10px 0">まだ記録がありません。</p>';
+
+  // 曜日ごとの予定（変更できる）
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  $('#hmPlan').innerHTML = order.map(dow => `<div class="row"><label>${DOW[dow]}曜</label>
+    <select data-dow="${dow}">${Object.keys(KIND).map(k => `<option value="${k}" ${planFor(dow) === k ? 'selected' : ''}>${KIND[k].name}</option>`).join('')}</select></div>`).join('');
+}
+
+function bindHome() {
+  $('#view-home').addEventListener('click', e => {
+    const go = e.target.closest('.hm-go');
+    if (go) { showView('run'); R.setMode(go.dataset.mode); return; }
+    const ck = e.target.closest('.hm-chk');
+    if (ck) {
+      const k = dayKey(new Date()), w = ck.dataset.chk;
+      const ch = store.data.checks = store.data.checks || {};
+      const l = ch[k] = ch[k] || [];
+      if (l.includes(w)) ch[k] = l.filter(x => x !== w); else l.push(w);
+      if (!ch[k].length) delete ch[k];
+      store.save(); renderHome();
+    }
+  });
+  $('#hmPlan').addEventListener('change', e => {
+    const s = e.target.closest('select'); if (!s) return;
+    const plan = (store.data.settings.plan || DEFAULT_PLAN).slice();
+    plan[+s.dataset.dow] = s.value;
+    store.data.settings.plan = plan; store.save(); renderHome();
+    toast(`${DOW[+s.dataset.dow]}曜を「${KIND[s.value].name}」にしました`);
+  });
+}
+
 function showView(v) {
   $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
   $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
   if (v === 'history') renderHistory();
   if (v === 'settings') setTimeout(initCourseView, 50);
@@ -939,8 +1094,8 @@ function boot() {
   store.load();
   $('#verLabel').textContent = APP_VERSION;
   initMaps();
-  bind();
-  renderModeSeg(); renderRepList(); render();
+  bind(); bindHome();
+  renderModeSeg(); renderRepList(); render(); renderHome();
   gps.ensure();
   setInterval(() => { R.tick(); render(); }, 100);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

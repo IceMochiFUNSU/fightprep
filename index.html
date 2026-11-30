@@ -13,13 +13,40 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.5.0">
+<link rel="stylesheet" href="style.css?v=0.6.0">
 </head>
 <body>
 <div id="app">
 
+  <!-- ===== ホーム ===== -->
+  <section id="view-home" class="view active">
+    <header class="topbar"><h1>ホーム</h1><span class="pill" id="hmToday"></span></header>
+    <div class="scroll">
+      <div class="hm-count">
+        <div class="hm-ev">XSTREAM1 ・ ルーキーズ 67.5kg ・ 1分×2R</div>
+        <div class="hm-days"><small>試合まで あと</small><b id="hmDays">--</b><small>日</small></div>
+        <div class="hm-bar"><i id="hmBar"></i></div>
+        <div class="hm-meta" id="hmMeta"></div>
+      </div>
+
+      <h2>今日のメニュー</h2>
+      <div id="hmTodayList"></div>
+
+      <h2>今週</h2>
+      <div class="hm-week" id="hmWeek"></div>
+      <p class="hint">●＝記録あり　○＝予定。ジムは「行った」を押すと記録されます。</p>
+
+      <h2>最近の記録</h2>
+      <div id="hmRecent"></div>
+
+      <h2>曜日ごとの予定</h2>
+      <div id="hmPlan"></div>
+      <p class="hint">筋トレは「土日のどちらか」で固定せず、記録した日に ● が付きます。</p>
+    </div>
+  </section>
+
   <!-- ===== 計測 ===== -->
-  <section id="view-run" class="view active">
+  <section id="view-run" class="view">
     <header class="topbar">
       <div class="seg" id="modeSeg">
         <button data-mode="lap" class="on">周回リピート</button>
@@ -109,7 +136,9 @@
 </div>
 
 <nav class="tabbar">
-  <button data-view="run" class="on">
+  <button data-view="home" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</button>
+  <button data-view="run">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>計測</button>
   <button data-view="history">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>履歴</button>
@@ -118,6 +147,6 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=0.5.0"></script>
+<script src="app.js?v=0.6.0"></script>
 </body>
 </html>
