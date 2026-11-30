@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.8.2">
+<link rel="stylesheet" href="style.css?v=0.8.3">
 </head>
 <body>
 <div id="app">
@@ -41,14 +41,14 @@
 
       <h2>今週</h2>
       <div class="hm-week" id="hmWeek"></div>
-      <p class="hint">●＝記録あり　○＝予定。ジムは「行った」を押すと記録されます。</p>
+      <p class="hint">今週（月〜日）の予定と実績。●＝やった（記録あり）　○＝まだ。ランは計測、ジムは「行った」、筋トレは「記録する」で ● になります。予定外の日に筋トレをすると「筋●」が付きます。</p>
 
       <h2>最近の記録</h2>
       <div id="hmRecent"></div>
 
       <h2>曜日ごとの予定</h2>
       <div id="hmPlan"></div>
-      <p class="hint">筋トレは「土日のどちらか」で固定せず、記録した日に ● が付きます。</p>
+      <p class="hint">曜日ごとに「中距離・坂ダッシュ・キックジム・筋トレ・休み」から選べます。変えるとすぐに「今日のメニュー」と「今週」に反映されます。</p>
     </div>
   </section>
 
@@ -56,8 +56,8 @@
   <section id="view-run" class="view">
     <header class="topbar">
       <div class="seg" id="modeSeg">
-        <button data-mode="lap" class="on">周回リピート</button>
-        <button data-mode="sim">試合模擬</button>
+        <button data-mode="lap" class="on">中距離</button>
+        <button data-mode="sim">坂ダッシュ</button>
       </div>
       <div id="gpsPill" class="pill">GPS --</div>
       <button class="iconbtn" id="btnCourse" aria-label="コース登録"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><small>コース</small></button>
@@ -212,6 +212,6 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=0.8.2"></script>
+<script src="app.js?v=0.8.3"></script>
 </body>
 </html>
