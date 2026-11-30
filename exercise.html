@@ -11,8 +11,8 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./viewer3d.js": "./viewer3d.js?v=0.5.1",
-  "./exercises.js": "./exercises.js?v=0.5.1"
+  "./viewer3d.js": "./viewer3d.js?v=0.7.1",
+  "./exercises.js": "./exercises.js?v=0.7.1"
 } }
 </script>
 <style>
@@ -86,6 +86,24 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
 .card .e{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.4}
 .card .tag{position:absolute;right:10px;bottom:10px;font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(255,106,26,.16);color:#ff8a4a}
 .card.soon{opacity:.45;pointer-events:none}.card.soon .tag{background:#22242a;color:var(--sub)}
+.today{margin:0 10px}
+.prog{display:flex;align-items:center;gap:10px;margin:0 6px 12px}
+.prog .pb{flex:1;height:8px;border-radius:4px;background:#22242a;overflow:hidden}
+.prog .pb i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .25s}
+.prog b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tg{font-size:12px;color:var(--sub);font-weight:800;letter-spacing:.1em;margin:14px 6px 6px}
+.tr{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.tr.done{border-color:rgba(54,208,122,.45);background:#10181a}
+.ck{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #3a3d44;background:none;color:transparent;font-size:22px;font-weight:900;display:grid;place-items:center}
+.tr.done .ck{background:var(--ok);border-color:var(--ok);color:#0b0b0c}
+.ti{flex:1;min-width:0}
+.ti .n{font-size:16px;font-weight:900;line-height:1.25}
+.tr.done .ti .n{color:#9ff0b4}
+.ti .m{font-size:12px;color:var(--sub);margin-top:3px;font-variant-numeric:tabular-nums}
+.go3d{flex:none;text-decoration:none;color:var(--txt);background:#22242a;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:800;text-align:center;line-height:1.2}
+.go3d small{display:block;color:var(--sub);font-weight:700;font-size:10px}
+.fin{margin:12px 6px 0;padding:14px;border-radius:14px;background:rgba(54,208,122,.14);color:#9ff0b4;font-weight:800;text-align:center;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f2f2f3;color:#111;font-weight:800;font-size:14px;padding:10px 16px;border-radius:12px;z-index:9;max-width:88vw;text-align:center}
 .gh{grid-column:1/-1;font-size:12px;color:var(--sub);font-weight:800;letter-spacing:.1em;margin:12px 4px 0}
 </style>
 </head>
@@ -96,6 +114,15 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
 <div class="grid" id="grid"></div>
 <p class="lic">3D人体モデル: Quaternius “Universal Base Characters” (CC0 1.0)</p>
 </main>
+<main id="today" hidden>
+<div class="ttl"><div class="cat">TODAY'S STRENGTH</div><h1>今日の筋トレ</h1><div class="en" id="tdDate"></div></div>
+<div class="today">
+  <div class="prog"><div class="pb"><i id="tdBar"></i></div><b id="tdCnt"></b></div>
+  <div id="tdList"></div>
+  <p class="hint" style="text-align:left;margin:6px 6px 0;line-height:1.6">○ をタップすると、前回と同じ重さ・回数で「やった」と記録されます（もう一度タップで取り消し）。重さや回数を変えたいときは「3D」から種目を開いて「今日のセット」で直してください。</p>
+</div>
+</main>
+<div class="toast" id="toast" hidden></div>
 <main id="detail">
 <div class="ttl"><div class="cat" id="cat"></div><h1 id="name"></h1><div class="en" id="en"></div></div>
 
@@ -131,13 +158,65 @@ import { EXERCISES, ORDER, COMING } from './exercises.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const id = new URLSearchParams(location.search).get('ex');
+const QS = new URLSearchParams(location.search);
+const id = QS.get('ex');
+const FROM_TODAY = QS.get('from') === 'today';
+const dk = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const isToday = (t) => dk(t) === dk(Date.now());
+const lastOf = (exId, notToday) => { const l = load().logs.filter(x => x.ex === exId && !(notToday && isToday(x.date))); return l[l.length - 1]; };
+const fmtSets = (sets) => { const kg = Math.max(...sets.map(s => s.kg)); return (kg > 0 ? kg + 'kg' : '自重') + ' × ' + sets.map(s => s.reps).join('/'); };
+let toastT = null;
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); };
+
+// ── 今日の筋トレ（?today=1）
+if (QS.get('today')) {
+  $('#detail').remove(); $('#today').hidden = false;
+  document.title = '今日の筋トレ | Fight Prep';
+  const now = new Date();
+  $('#tdDate').textContent = `${now.getMonth() + 1}/${now.getDate()}（${'日月火水木金土'[now.getDay()]}）・全${ORDER.length}種目`;
+  const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
+  const rest = ORDER.filter(k => !fight.includes(k));
+  const row = (k) => {
+    const e = EXERCISES[k];
+    const todayLog = load().logs.filter(x => x.ex === k && isToday(x.date)).pop();
+    const prev = lastOf(k, true);
+    const meta = todayLog ? '今日 ' + fmtSets(todayLog.sets) : prev ? '前回 ' + fmtSets(prev.sets) : esc(e.last.text.replace(/^目安：/, '目安 '));
+    return `<div class="tr ${todayLog ? 'done' : ''}" data-ex="${k}"><button class="ck" aria-label="やった">✓</button>
+      <div class="ti"><div class="n">${esc(e.name)}</div><div class="m">${meta}</div></div>
+      <a class="go3d" href="exercise.html?ex=${k}&from=today">3D<small>フォーム</small></a></div>`;
+  };
+  const render = () => {
+    const done = new Set(load().logs.filter(x => isToday(x.date)).map(x => x.ex));
+    const n = ORDER.filter(k => done.has(k)).length;
+    $('#tdCnt').textContent = `${n} / ${ORDER.length}`;
+    $('#tdBar').style.width = (n / ORDER.length * 100) + '%';
+    $('#tdList').innerHTML = `<div class="tg">試合直結（脚・体幹）</div>` + fight.map(row).join('')
+      + `<div class="tg">補強・見た目枠</div>` + rest.map(row).join('')
+      + (n === ORDER.length ? '<div class="fin">全種目おわり！ おつかれさま 💪</div>' : '');
+  };
+  $('#tdList').addEventListener('click', e => {
+    const b = e.target.closest('.ck'); if (!b) return;
+    const k = b.closest('.tr').dataset.ex, ex2 = EXERCISES[k];
+    const d = load();
+    const has = d.logs.some(x => x.ex === k && isToday(x.date));
+    if (has) { d.logs = d.logs.filter(x => !(x.ex === k && isToday(x.date))); save(d); toast(ex2.name + ' を取り消しました'); }
+    else {
+      const prev = lastOf(k, true);
+      const sets = prev ? prev.sets.map(s => ({ ...s })) : Array.from({ length: ex2.last.sets || 3 }, () => ({ kg: ex2.last.kg || 0, reps: ex2.last.reps || 10 }));
+      d.logs.push({ ex: k, date: Date.now(), sets }); save(d);
+      toast(ex2.name + '：' + fmtSets(sets) + ' で記録');
+    }
+    render();
+  });
+  render();
+  throw new Error('today-mode');
+}
 const ex = EXERCISES[id];
 const mname = (k) => { const [b, side] = k.split('@'); return MUSCLES[b].name + (side ? (ex.sideNote || '（片側）') : ''); };
 
 // ── 一覧モード（?ex なし）
 if (!ex) {
-  $('#detail').remove(); $('#list').hidden = false; $('#toList').remove();
+  $('#detail').remove(); $('#today').remove(); $('#list').hidden = false; $('#toList').textContent = '今日の筋トレ ›'; $('#toList').href = 'exercise.html?today=1';
   document.title = '筋トレ図鑑 | Fight Prep';
   const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
   const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
@@ -148,6 +227,8 @@ if (!ex) {
   throw new Error('list-mode');
 }
 
+$('#today').remove();
+if (FROM_TODAY) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; }
 // ── テキスト部分
 document.title = ex.name + ' | Fight Prep';
 $('#cat').textContent = ex.category + ' ・ ' + ex.equip + ' ・ ' + ex.priority;
@@ -179,7 +260,7 @@ function renderSets() {
 }
 $('#sets').addEventListener('input', e => { const t = e.target; if (t.dataset.i != null) sets[t.dataset.i][t.dataset.k] = parseFloat(t.value) || 0; });
 $('#addSet').onclick = () => { const l = sets[sets.length - 1] || { kg: ex.last.kg, reps: ex.last.reps }; sets.push({ ...l }); renderSets(); };
-$('#saveSets').onclick = () => { const d = load(); d.logs.push({ ex: ex.id, date: Date.now(), sets: sets.filter(s => s.reps > 0) }); save(d); renderLast(); $('#saveSets').textContent = '記録した ✓'; setTimeout(() => $('#saveSets').textContent = '記録する', 1500); };
+$('#saveSets').onclick = () => { const d = load(); d.logs = d.logs.filter(x => !(x.ex === ex.id && isToday(x.date))); d.logs.push({ ex: ex.id, date: Date.now(), sets: sets.filter(s => s.reps > 0) }); save(d); renderLast(); $('#saveSets').textContent = '記録した ✓'; setTimeout(() => $('#saveSets').textContent = '記録する', 1500); if (FROM_TODAY) setTimeout(() => location.href = 'exercise.html?today=1', 700); };
 renderLast(); initSets();
 
 // ── 3D
