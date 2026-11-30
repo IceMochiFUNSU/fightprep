@@ -176,6 +176,73 @@ export const EXERCISES = {
     },
   },
 
+  box_jump: {
+    id: 'box_jump', name: 'ボックスジャンプ', en: 'Box Jump (Step Down)', equip: '公園のベンチ・台（膝の高さ以下）', category: '脚・瞬発力', priority: '試合直結（爆発力）',
+    primary: ['quad', 'glute', 'calf'], secondary: ['ham'],
+    props: [{ type: 'bench', x: 0, z: 0.64, w: 0.45, l: 1.3, h: 0.45, rot: 90 }],
+    tempo: { bottom: 0.6, up: 0.55, top: 1.0, down: 1.6 },
+    effort: { bottom: 0.65, up: 1, top: 0.6, down: 0.35 },
+    phases: { bottom: '腕を引いて溜める', up: '一気に跳び乗る', top: '台の上で静かに立つ', down: '片足ずつ歩いて降りる' },
+    tempoText: '溜め → 全力で跳び乗る → 立つ → 歩いて降りる（1回ずつリセット）',
+    last: { text: '目安：5回 × 3〜4セット（毎回全力・休憩は長め）', kg: 0, reps: 5, sets: 4 },
+    target: '太もも前・お尻・ふくらはぎ。床を一気に押す力と、着地でピタッと止まる力＝踏み込み・前蹴り・膝蹴りの瞬発力',
+    steps: [
+      '台はぐらつかず、濡れていないものを選ぶ。高さは膝くらいまで',
+      '台の手前（足1つ分くらい）に立ち、足は腰幅',
+      '腕を後ろに引きながら軽くしゃがみ、腕を振り上げて台へ跳ぶ',
+      '台の中央に両足で、膝を軽く曲げて静かに着地。立ち上がる',
+      '跳び降りずに、片足ずつ歩いて降りる。1回ごとに構え直す',
+    ],
+    mistakes: [
+      { bad: '台から跳び降りる', fix: '片足ずつ歩いて降りる（アキレス腱と膝への負担を減らす）' },
+      { bad: '着地がドスンと大きい', fix: '台が高すぎるサイン。低い台に変える' },
+      { bad: '着地で膝が内側に入る', fix: '膝はつま先の方向。足は腰幅のまま着地' },
+      { bad: '疲れても回数を続ける', fix: '毎回全力で跳べる回数で止める。つまずきやすくなる' },
+    ],
+    cam: { ty: 0.9, tz: 0.3, dist: 1.15, view: 'side' },
+    pose(rig, p, t, ph) {
+      const u = ph.u, E = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+      const BOX = 0.45, ZB = 0.62;                 // 台の上での足首の z
+      const lv = (a, b, k) => a.clone().lerp(b, k);
+      const SQ_F = V(0, 0.66, -0.11), SQ_B = V(0, BOX + 0.68, ZB - 0.11), ST_B = V(0, BOX + 0.935, ZB - 0.05), ST_F = V(0, 0.935, -0.05);
+      let pel, aL = V(0.13, ANKLE_Y, 0), aR = V(-0.13, ANKLE_Y, 0), pitch, arm, tipL = 0, tipR = 0;
+      const top = (s) => V(s * 0.13, BOX + ANKLE_Y, ZB);
+      if (ph.key === 'bottom') {                   // 立ち → しゃがんで溜める
+        const k = E(u / 0.8);
+        pel = lv(ST_F, SQ_F, k); pitch = lerp(3, 34, k); arm = lerp(0, -50, k);
+      } else if (ph.key === 'up') {                // 跳び乗り（放物線）
+        const k = E(u);
+        pel = lv(SQ_F, SQ_B, k).add(V(0, 0.2 * Math.sin(Math.PI * u), 0));
+        const hop = V(0, 0.2 * Math.sin(Math.PI * u), 0);
+        aL = lv(aL, top(1), k).add(hop); aR = lv(aR, top(-1), k).add(hop);
+        tipL = tipR = 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.6));
+        pitch = lerp(34, 30, k); arm = lerp(-50, 70, E(u * 1.4));
+      } else if (ph.key === 'top') {               // 台の上で立ち上がる
+        const k = E((u - 0.15) / 0.6);
+        pel = lv(SQ_B, ST_B, k); aL = top(1); aR = top(-1); pitch = lerp(30, 3, k); arm = lerp(70, 0, k);
+      } else {                                     // 右足 → 左足の順に歩いて降りる
+        const k1 = E(u / 0.5), k2 = E((u - 0.5) / 0.5);
+        const mid = V(0, 0.90, 0.24);
+        pel = u < 0.5 ? lv(ST_B, mid, k1) : lv(mid, ST_F, k2);
+        const fr = V(-0.13, ANKLE_Y, 0.02), fl = V(0.13, ANKLE_Y, 0);
+        aR = lv(top(-1), fr, k1).add(V(0, 0.07 * Math.sin(Math.PI * k1), 0)); tipR = 0.5 * Math.sin(Math.PI * k1);
+        aL = u < 0.5 ? top(1) : lv(top(1), fl, k2).add(V(0, 0.07 * Math.sin(Math.PI * k2), 0)); tipL = u < 0.5 ? 0 : 0.5 * Math.sin(Math.PI * k2);
+        pitch = u < 0.5 ? lerp(3, 18, k1) : lerp(18, 3, k2); arm = 6;
+      }
+      rig.setRoot(pel);
+      trunk(rig, pitch, 0, { pelvis: [0.55, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0.05, 0] });
+      rig.rotW('neck_01', AX.X, -pitch * 0.35 * DEG);
+      rig.legIK('l', aL, V(0.25, 0, 1), footPointed(4, tipL));
+      rig.legIK('r', aR, V(-0.25, 0, 1), footPointed(-4, tipR));
+      const th = arm * DEG;
+      for (const [s, k] of SIDES) {
+        grip(rig, s, k, 0.5);
+        rig.rotW('lowerarm_' + s, AX.Y, -k * 18 * DEG);
+        rig.rotWQ('upperarm_' + s, Q(AX.X, -th).multiply(Q(AX.Z, -k * 78 * DEG)));
+      }
+    },
+  },
+
   mb_throw: {
     id: 'mb_throw', name: 'メディシンボール回旋投げ', en: 'Medicine Ball Rotational Throw', equip: 'メディシンボール ＋ 壁', category: '体幹・回旋', priority: '試合直結（パンチ・蹴りの回旋）',
     primary: ['oblique'], secondary: ['abs', 'glute', 'delt_front'],
@@ -298,7 +365,7 @@ export const EXERCISES = {
 };
 
 // 図鑑の並び順と、まだ3D化していない種目
-export const ORDER = ['rdl', 'bulgarian', 'jump_squat', 'mb_throw', 'russian_twist', 'side_raise'];
+export const ORDER = ['rdl', 'bulgarian', 'jump_squat', 'box_jump', 'mb_throw', 'russian_twist', 'side_raise'];
 export const COMING = [
   { name: 'アームカール', category: '腕' }, { name: 'ショルダープレス', category: '肩' }, { name: 'スクワット', category: '脚' },
   { name: '腹筋（クランチ）', category: '体幹' }, { name: 'フロントランジ', category: '脚' }, { name: 'ベンチプレス', category: '胸' },
