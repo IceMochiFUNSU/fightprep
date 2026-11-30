@@ -198,7 +198,7 @@ function makeBarbell() {
 function makeMedBall() {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 40, 28), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.7, metalness: 0.05 })));
-  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.1205, 0.004, 8, 64), new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.5 }));
+  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.1205, 0.004, 8, 64), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 }));
   g.add(seam);
   const seam2 = seam.clone(); seam2.rotation.y = Math.PI / 2; g.add(seam2);
   return g;
@@ -221,13 +221,13 @@ function makeFloor() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d');
   const gr = x.createRadialGradient(128, 128, 10, 128, 128, 128);
-  gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.15)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.002;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.2, 128), new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.35 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.2, 128), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.18 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.18, 128), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.9 }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.18, 128), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.95 }));
   disc.rotation.x = -Math.PI / 2;
   const g = new THREE.Group(); g.add(disc, ring, shadow); g.userData.shadow = shadow; return g;
 }
@@ -241,17 +241,17 @@ export class ExerciseViewer {
     this.modelUrl = opts.modelUrl || 'models/hero.gltf';
     this.onPhase = opts.onPhase || (() => {});
     this.speed = 1; this.playing = true; this.time = 0; this.mode = 'clay';
-    this.colors = { primary: new THREE.Color(0xff4d12), secondary: new THREE.Color(0xffa424) };
+    this.colors = { primary: new THREE.Color(0xc6f000), secondary: new THREE.Color(0x5f7300) };
 
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
     r.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(r.domElement);
 
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x0b0b0c);
-    s.fog = new THREE.Fog(0x0b0b0c, 5.5, 12);
+    s.background = new THREE.Color(0xefefef);
+    s.fog = new THREE.Fog(0xefefef, 6, 14);
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
     this.camera.position.set(2.3, 1.6, 3.3);
@@ -262,16 +262,16 @@ export class ExerciseViewer {
     this.controls.minPolarAngle = 10 * DEG; this.controls.maxPolarAngle = 100 * DEG;
     this.controls.addEventListener('start', () => { this.camGoal = null; });
 
-    s.add(new THREE.HemisphereLight(0xc9d4ff, 0x1a1410, 0.9));
+    s.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 1.2));
     const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 3); s.add(key);
-    const fill = new THREE.DirectionalLight(0x9fb4ff, 0.6); fill.position.set(-3, 2, 1.5); s.add(fill);
-    const rim = new THREE.DirectionalLight(0xff8a4a, 1.6); rim.position.set(-1.5, 2.5, -3.5); s.add(rim);
-    const rim2 = new THREE.DirectionalLight(0x7fa8ff, 1.0); rim2.position.set(2.5, 2, -3); s.add(rim2);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(-3, 2, 1.5); s.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.9); rim.position.set(-1.5, 2.5, -3.5); s.add(rim);
+    const rim2 = new THREE.DirectionalLight(0xffffff, 0.6); rim2.position.set(2.5, 2, -3); s.add(rim2);
     this.floor = makeFloor(); s.add(this.floor);
 
     this.composer = new EffectComposer(r);
     this.composer.addPass(new RenderPass(s, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.55, 0.82);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.12, 0.4, 0.97);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -312,15 +312,15 @@ export class ExerciseViewer {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vM1;\nvarying float vM2;\nuniform float uPulse;\nuniform vec3 uC1;\nuniform vec3 uC2;\nuniform float uClay;')
         .replace('#include <color_fragment>', `#include <color_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, uC1 * 0.55, clamp(vM1, 0.0, 1.0) * 0.85);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uC2 * 0.45, clamp(vM2, 0.0, 1.0) * 0.6);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, uC1 * 0.8, clamp(vM1, 0.0, 1.0) * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uC2, clamp(vM2, 0.0, 1.0) * 0.7);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           vec3 vdir = normalize(vViewPosition);
           float fres = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 2.5);
-          totalEmissiveRadiance += vec3(0.32, 0.40, 0.55) * fres * 0.35 * uClay;
+          totalEmissiveRadiance += vec3(1.0) * fres * 0.10 * uClay;
           float p1 = vM1 * (0.30 + 0.95 * uPulse);
-          totalEmissiveRadiance += uC1 * p1 * (0.9 + 1.2 * fres);
-          totalEmissiveRadiance += uC2 * vM2 * (0.18 + 0.22 * uPulse) * (0.8 + fres);`);
+          totalEmissiveRadiance += uC1 * p1 * (0.45 + 0.5 * fres);
+          totalEmissiveRadiance += uC2 * vM2 * (0.05 + 0.08 * uPulse);`);
     };
     m.customProgramCacheKey = () => 'fp-muscle';
     this.setLook('clay');
@@ -334,7 +334,7 @@ export class ExerciseViewer {
     const m = this.body.material;
     if (mode === 'clay') {
       m.map = null; m.roughnessMap = null; m.metalnessMap = null;
-      m.color.set(0x8c929c); m.roughness = 0.52; m.metalness = 0.0;
+      m.color.set(0xa3a7ad); m.roughness = 0.55; m.metalness = 0.0;
       if (m.normalScale) m.normalScale.set(1.25, 1.25);
       this.uniforms.uClay.value = 1;
     } else {
