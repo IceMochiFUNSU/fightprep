@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.6.0（試作）';
+const APP_VERSION = '0.7.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -441,11 +441,13 @@ const R = {
   endSession() {
     if (this.isActive()) return;
     const n = this.session ? this.session.items.length : 0;
+    const sid = this.session && this.session.id;
     this.session = null; this.cur = null; this.state = 'idle';
     wake.release();
     trackLine.setLatLngs([]);
     renderModeSeg(); renderRepList(); render();
     if (n) toast(`保存しました（${n}${this.mode === 'lap' ? '本' : 'セット'}）`);
+    if (n) openRpe(sid);
   },
 };
 
@@ -769,7 +771,7 @@ function openDetail(id) {
     });
     html += '</table><p class="note">「2R ÷ 1R」が100%に近いほど、2Rで失速していない目安になります。GPSの誤差があるため、数mの差は誤差の範囲として見てください。</p>';
   }
-  html = `<p class="note tapnote">行をタップすると、その${s.type === 'lap' ? '本' : 'セット'}のルートを地図に表示します</p>` + html;
+  html = rpeLine(s) + `<p class="note tapnote">行をタップすると、その${s.type === 'lap' ? '本' : 'セット'}のルートを地図に表示します</p>` + html;
   $('#detailBody').innerHTML = html;
   $('#detailBody').onclick = (e) => { const tr = e.target.closest('tr[data-rep]'); if (tr) showDetailRep(s, +tr.dataset.rep); };
   document.querySelectorAll('#detailBody tr[data-rep]').forEach(tr => tr.classList.toggle('sel', +tr.dataset.rep === detailRep(s)));
@@ -842,10 +844,12 @@ function importData(file) {
     const add = d.sessions.filter(s => s && s.id && Array.isArray(s.items) && !have.has(s.id));
     if (!confirm(`記録 ${add.length}件を追加します。よろしいですか？`)) return;
     store.data.sessions.push(...add);
+    if (Array.isArray(d.weights)) { const have = new Set((store.data.weights || []).map(w => w.d)); store.data.weights = (store.data.weights || []).concat(d.weights.filter(w => w && w.d && !have.has(w.d))); }
+    if (d.checks && typeof d.checks === 'object') { store.data.checks = store.data.checks || {}; Object.keys(d.checks).forEach(k => { store.data.checks[k] = Array.from(new Set([...(store.data.checks[k] || []), ...(d.checks[k] || [])])); }); }
     const c = store.data.course;
     if (!c.start && !c.goal && d.course) store.data.course = Object.assign({ radius: 20 }, d.course);
     store.save();
-    renderCourse(); renderHistory(); renderRepList();
+    renderCourse(); renderHistory(); renderRepList(); renderHome();
     toast(`${add.length}件を追加しました`);
   };
   fr.readAsText(file);
@@ -901,6 +905,7 @@ function weekendStrength(done, d) {
 }
 
 function renderHome() {
+  renderWeight();
   const today = startOfDay(new Date());
   const done = doneMap();
   const days = Math.round((FIGHT_DATE - today) / 864e5);
@@ -1006,12 +1011,255 @@ function bindHome() {
   });
 }
 
+/* ---------- 体重 ---------- */
+const WEIGHT_LIMIT = 67.5;
+function weights() { return (store.data.weights || []).slice().sort((a, b) => a.d < b.d ? -1 : 1); }
+function renderWeight() {
+  const w = weights(), last = w[w.length - 1];
+  $('#wtNow').textContent = last ? last.kg.toFixed(1) : '--';
+  if (!last) { $('#wtDiff').textContent = ''; $('#wtSub').textContent = '朝、トイレの後に量ると日ごとの比較がしやすい（目安）'; return; }
+  const diff = +(last.kg - WEIGHT_LIMIT).toFixed(1);
+  const el = $('#wtDiff');
+  el.textContent = diff > 0 ? `リミットまで −${diff.toFixed(1)}kg` : `リミット内（${Math.abs(diff).toFixed(1)}kg 余裕）`;
+  el.className = 'wt-diff ' + (diff > 0 ? 'over' : 'in');
+  const [y, m, d] = last.d.split('-').map(Number);
+  const wk = w.filter(x => x.d <= dayKey(addDays(new Date(y, m - 1, d), -7))).pop();
+  const wkTxt = wk ? `　｜　1週間前（${+wk.d.slice(5, 7)}/${+wk.d.slice(8)}）比 ${(last.kg - wk.kg >= 0 ? '+' : '')}${(last.kg - wk.kg).toFixed(1)}kg` : '';
+  $('#wtSub').textContent = `最終記録 ${m}/${d}${wkTxt}`;
+}
+function saveWeight() {
+  const v = parseFloat(($('#wtInput').value || '').replace(',', '.'));
+  if (!(v > 30 && v < 200)) { toast('体重を数字で入れてください（例 70.2）'); return; }
+  const k = dayKey(new Date());
+  const list = (store.data.weights || []).filter(x => x.d !== k);
+  list.push({ d: k, kg: Math.round(v * 10) / 10 });
+  store.data.weights = list; store.save();
+  $('#wtInput').value = ''; $('#wtInput').blur();
+  renderWeight(); toast(`今日の体重 ${v.toFixed(1)}kg を記録しました`);
+}
+
+/* ---------- きつさ（RPE）・心拍 ---------- */
+let rpeTarget = null, rpeVal = null;
+function openRpe(id) {
+  const s = store.data.sessions.find(x => x.id === id); if (!s) return;
+  rpeTarget = id; rpeVal = s.rpe || null;
+  $('#rpeBtns').innerHTML = Array.from({ length: 10 }, (_, i) => `<button data-v="${i + 1}" class="${rpeVal === i + 1 ? 'on' : ''}">${i + 1}</button>`).join('');
+  $('#hrInput').value = s.hr || '';
+  $('#rpeSheet').classList.remove('hidden');
+}
+function closeRpe() { $('#rpeSheet').classList.add('hidden'); rpeTarget = null; }
+function saveRpe() {
+  const s = store.data.sessions.find(x => x.id === rpeTarget);
+  if (s) {
+    if (rpeVal) s.rpe = rpeVal; else delete s.rpe;
+    const hr = parseInt($('#hrInput').value, 10);
+    if (hr > 60 && hr < 240) s.hr = hr; else delete s.hr;
+    store.save(); toast('きつさを記録しました');
+    if (detailId === s.id) openDetail(s.id);
+  }
+  closeRpe(); renderHome();
+}
+function rpeLine(s) {
+  return `<div class="cond"><span>きつさ <b>${s.rpe ? 'RPE ' + s.rpe : '--'}</b></span><span>最高心拍 <b>${s.hr ? s.hr + ' bpm' : '--'}</b></span><button class="link" data-rpe="${s.id}">${s.rpe || s.hr ? '編集' : '入力'}</button></div>`;
+}
+
+/* ---------- ジムタイマー ---------- */
+const TM_PRESETS = { fight: { round: 60, rest: 30, rounds: 2, prep: 10 }, gym: { round: 180, rest: 60, rounds: 3, prep: 10 } };
+const TM_LIMITS = { round: [15, 600], rest: [0, 300], rounds: [1, 15], prep: [0, 30] };
+const tm = {
+  state: 'idle', phases: [], startAt: 0, pausedAt: 0, pausedAcc: 0, idx: -1, warned: -1, cdLast: null,
+  cfg() {
+    const t = store.data.settings.timer = Object.assign({ preset: 'fight', custom: { ...TM_PRESETS.fight }, warn: true }, store.data.settings.timer || {});
+    return t.preset === 'custom' ? t.custom : TM_PRESETS[t.preset];
+  },
+  build() {
+    const c = this.cfg(), ph = [];
+    if (c.prep) ph.push({ k: 'prep', dur: c.prep * 1000 });
+    for (let i = 1; i <= c.rounds; i++) {
+      ph.push({ k: 'round', n: i, dur: c.round * 1000 });
+      if (i < c.rounds && c.rest) ph.push({ k: 'rest', n: i, dur: c.rest * 1000 });
+    }
+    this.phases = ph;
+  },
+  elapsed() { return (this.state === 'paused' ? this.pausedAt : Date.now()) - this.startAt - this.pausedAcc; },
+  locate(el) {
+    let acc = 0;
+    for (let i = 0; i < this.phases.length; i++) { if (el < acc + this.phases[i].dur) return { i, left: acc + this.phases[i].dur - el }; acc += this.phases[i].dur; }
+    return null;
+  },
+  main() {
+    audio.unlock();
+    if (this.state === 'idle' || this.state === 'done') {
+      this.build(); this.startAt = Date.now(); this.pausedAcc = 0; this.idx = -1; this.warned = -1; this.cdLast = null;
+      this.state = 'running'; wake.request();
+    } else if (this.state === 'running') { this.state = 'paused'; this.pausedAt = Date.now(); }
+    else if (this.state === 'paused') { this.pausedAcc += Date.now() - this.pausedAt; this.state = 'running'; wake.request(); }
+    this.render();
+  },
+  reset() { this.state = 'idle'; this.idx = -1; if (!R.session) wake.release(); this.render(); },
+  tick() {
+    if (this.state !== 'running') return;
+    const loc = this.locate(this.elapsed());
+    if (!loc) {
+      this.state = 'done'; audio.beep(660, 0.7, 3, 0.25); audio.say('終了。おつかれさま');
+      if (!R.session) wake.release(); this.render(); return;
+    }
+    const p = this.phases[loc.i];
+    if (loc.i !== this.idx) {
+      this.idx = loc.i; this.cdLast = null;
+      if (p.k === 'round') { audio.beep(1050, 0.35, 3, 0.12); audio.say(`ラウンド${p.n}、スタート`); }
+      else if (p.k === 'rest') { audio.beep(660, 0.7, 1); audio.say('休憩'); }
+      else if (p.k === 'prep') audio.say('準備');
+    }
+    const s = Math.ceil(loc.left / 1000);
+    if (p.k === 'round' && store.data.settings.timer.warn && p.dur > 20000 && s <= 10 && this.warned !== loc.i) {
+      this.warned = loc.i; audio.beep(1600, 0.04, 6, 0.06); audio.say('ラスト10秒');
+    }
+    if (p.k !== 'round' && s <= 3 && s >= 1 && this.cdLast !== s) { this.cdLast = s; audio.beep(880, 0.1); }
+    this.render(loc);
+  },
+  render(loc) {
+    if (!$('#view-timer').classList.contains('active') && this.state === 'running') return;
+    const c = this.cfg(), t = store.data.settings.timer;
+    $$('#tmPresets button').forEach(b => b.classList.toggle('on', b.dataset.p === t.preset));
+    $('#tmPresets').classList.toggle('locked', this.state !== 'idle' && this.state !== 'done');
+    $('#tmPresetPill').textContent = `${fmtSec(c.round)} × ${c.rounds}　休 ${fmtSec(c.rest)}`;
+    $$('#tmSettings .step').forEach(el => { const k = el.dataset.k; el.querySelector('b').textContent = k === 'rounds' ? c[k] + ' 本' : fmtSec(c[k]); });
+    $('#tmWarn').checked = !!t.warn;
+    const face = $('#tmFace'), ring = $('#tmRing');
+    let phase = '準備OK', time = fmtSec(c.round), round = `全${c.rounds}ラウンド`, frac = 1, cls = '';
+    if (this.state === 'done') { phase = '終了'; time = '0:00'; round = 'おつかれさま'; frac = 0; cls = 'done'; }
+    else if (this.state !== 'idle') {
+      loc = loc || this.locate(this.elapsed());
+      if (loc) {
+        const p = this.phases[loc.i];
+        phase = p.k === 'round' ? 'ラウンド' : p.k === 'rest' ? '休憩' : '準備';
+        cls = p.k;
+        time = fmtSec(Math.ceil(loc.left / 1000));
+        round = p.k === 'round' ? `${p.n} / ${c.rounds}` : p.k === 'rest' ? `次は ${p.n + 1}R` : `まもなく 1R`;
+        frac = loc.left / p.dur;
+        if (p.k === 'round' && loc.left <= 10000 && t.warn) cls += ' warn';
+      }
+      if (this.state === 'paused') phase += '（一時停止）';
+    }
+    face.className = 'tm-face ' + cls;
+    ring.style.strokeDashoffset = String(100 * (1 - frac));
+    $('#tmPhase').textContent = phase; $('#tmTime').textContent = time; $('#tmRound').textContent = round;
+    const mb = $('#tmMain');
+    mb.textContent = this.state === 'running' ? '一時停止' : this.state === 'paused' ? '再開' : this.state === 'done' ? 'もう一度' : 'スタート';
+    mb.className = 'primary' + (this.state === 'running' ? ' cancel' : '');
+    $('#tmSettings').classList.toggle('locked', this.state === 'running' || this.state === 'paused');
+  },
+  step(k, d) {
+    if (this.state === 'running' || this.state === 'paused') return;
+    const t = store.data.settings.timer;
+    if (t.preset !== 'custom') { t.custom = { ...TM_PRESETS[t.preset] }; t.preset = 'custom'; }
+    const [lo, hi] = TM_LIMITS[k];
+    t.custom[k] = Math.max(lo, Math.min(hi, t.custom[k] + d));
+    store.save(); this.render();
+  },
+};
+function fmtSec(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+function bindTimer() {
+  tm.cfg();
+  $('#tmMain').addEventListener('click', () => tm.main());
+  $('#tmReset').addEventListener('click', () => tm.reset());
+  $('#tmPresets').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || (tm.state !== 'idle' && tm.state !== 'done')) return;
+    store.data.settings.timer.preset = b.dataset.p; store.save(); tm.state = 'idle'; tm.render();
+  });
+  $('#tmSettings').addEventListener('click', e => { const b = e.target.closest('.step button'); if (b) tm.step(b.closest('.step').dataset.k, +b.dataset.d); });
+  $('#tmWarn').addEventListener('change', e => { store.data.settings.timer.warn = e.target.checked; store.save(); });
+  setInterval(() => tm.tick(), 100);
+}
+
+/* ---------- グラフ ---------- */
+function lineChart({ series, ref, unit, fmtY = v => v, invert = false, height = 170 }) {
+  const all = series.flatMap(s => s.pts);
+  if (!all.length) return '<p class="g-empty">まだ記録がありません</p>';
+  const W = 360, H = height, L = 40, Rr = 12, T = 14, B = 24;
+  const ts = all.map(p => p.t), vs = all.map(p => p.v).concat(ref != null ? [ref] : []);
+  let t0 = Math.min(...ts), t1 = Math.max(...ts);
+  if (t1 - t0 < 864e5) { t0 -= 864e5 * 1.5; t1 += 864e5 * 1.5; }
+  let v0 = Math.min(...vs), v1 = Math.max(...vs);
+  const pad = (v1 - v0) * 0.15 || Math.max(1, Math.abs(v1) * 0.03);
+  v0 -= pad; v1 += pad;
+  const X = t => L + (t - t0) / (t1 - t0) * (W - L - Rr);
+  const Y = v => invert ? T + (v - v0) / (v1 - v0) * (H - T - B) : H - B - (v - v0) / (v1 - v0) * (H - T - B);
+  let g = `<svg viewBox="0 0 ${W} ${H}" class="chart">`;
+  for (let i = 0; i <= 3; i++) {
+    const v = v0 + (v1 - v0) * i / 3, y = Y(v);
+    g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" class="gl"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="gt">${fmtY(v)}</text>`;
+  }
+  if (ref != null) g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(ref)}" y2="${Y(ref)}" class="gref"/><text x="${W - Rr}" y="${Y(ref) - 5}" text-anchor="end" class="gref-t">リミット ${ref}${unit}</text>`;
+  const dl = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  g += `<text x="${L}" y="${H - 6}" class="gt">${dl(t0)}</text><text x="${W - Rr}" y="${H - 6}" text-anchor="end" class="gt">${dl(t1)}</text>`;
+  series.forEach(s => {
+    const pts = s.pts.slice().sort((a, b) => a.t - b.t);
+    if (pts.length > 1) g += `<polyline points="${pts.map(p => `${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    pts.forEach(p => { g += `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.2" fill="${s.color}"/>`; });
+  });
+  g += '</svg>';
+  const legend = series.length > 1 ? `<div class="g-leg">${series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>` : '';
+  return g + legend;
+}
+function renderGraphs() {
+  const el = $('#graphView');
+  const w = weights().map(x => { const [y, m, d] = x.d.split('-').map(Number); return { t: new Date(y, m - 1, d, 7).getTime(), v: x.kg }; });
+  const runs = store.data.sessions.filter(s => s.items && s.items.length);
+  const real = runs.filter(s => !s.demo);
+  const useDemo = !real.length && runs.length;
+  const src = useDemo ? runs : real;
+  const laps = src.filter(s => s.type === 'lap'), sims = src.filter(s => s.type === 'sim');
+  const sec = ms => ms / 1000;
+  const fmtS = v => { const t = Math.round(v); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  let h = '';
+  if (useDemo) h += '<p class="banner">実走の記録がまだないので、デモの記録で表示しています。</p>';
+  const last = w[w.length - 1];
+  h += `<div class="gcard"><div class="gh"><b>体重</b><small>${last ? `最新 ${last.v.toFixed(1)}kg` : 'ホームから記録'}</small></div>${lineChart({ series: [{ name: '体重', color: '#ff6a1a', pts: w }], ref: WEIGHT_LIMIT, unit: 'kg', fmtY: v => v.toFixed(1) })}</div>`;
+  h += `<div class="gcard"><div class="gh"><b>外周リピート</b><small>下に行くほど速い</small></div>${lineChart({
+    series: [
+      { name: 'ベスト', color: '#ffd60a', pts: laps.map(s => ({ t: s.date, v: sec(Math.min(...s.items.map(i => i.totalMs))) })) },
+      { name: '1本目', color: '#ff6a1a', pts: laps.map(s => ({ t: s.date, v: sec(s.items[0].totalMs) })) },
+      { name: '上りベスト', color: '#30d158', pts: laps.filter(s => s.items.some(i => i.climbMs != null)).map(s => ({ t: s.date, v: sec(Math.min(...s.items.filter(i => i.climbMs != null).map(i => i.climbMs))) })) },
+    ], invert: true, fmtY: fmtS })}</div>`;
+  h += `<div class="gcard"><div class="gh"><b>試合模擬（坂ダッシュ）</b><small>1分あたりの平均距離</small></div>${lineChart({
+    series: [
+      { name: '1R', color: '#0a84ff', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r1)) })) },
+      { name: '2R', color: '#ff453a', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r2)) })) },
+    ], fmtY: v => Math.round(v) + 'm' })}</div>`;
+  const rs = src.filter(s => s.rpe), hs = src.filter(s => s.hr);
+  h += `<div class="gcard"><div class="gh"><b>きつさ（RPE）・最高心拍</b><small>ラン終了後に入力</small></div>${lineChart({ series: [{ name: 'RPE', color: '#bf5af2', pts: rs.map(s => ({ t: s.date, v: s.rpe })) }], fmtY: v => v.toFixed(1), height: 130 })}${hs.length ? lineChart({ series: [{ name: '最高心拍', color: '#ff453a', pts: hs.map(s => ({ t: s.date, v: s.hr })) }], fmtY: v => Math.round(v), height: 130 }) : ''}</div>`;
+  h += '<p class="hint">GPSの誤差があるので、1回ごとの上下より「数週間の流れ」で見るのがおすすめ（目安）。</p>';
+  el.innerHTML = h;
+}
+function setHistMode(m) {
+  $$('#histSeg button').forEach(b => b.classList.toggle('on', b.dataset.h === m));
+  $('#historyList').classList.toggle('hidden', m !== 'list');
+  $('#graphView').classList.toggle('hidden', m !== 'graph');
+  if (m === 'graph') renderGraphs(); else renderHistory();
+}
+
+function bindExtras() {
+  $('#wtSave').addEventListener('click', saveWeight);
+  $('#wtInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveWeight(); });
+  $('#rpeBtns').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; rpeVal = +b.dataset.v; $$('#rpeBtns button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#rpeSave').addEventListener('click', saveRpe);
+  $('#rpeSkip').addEventListener('click', closeRpe);
+  $('#histSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setHistMode(b.dataset.h); });
+  $('#detailBody').addEventListener('click', e => { const b = e.target.closest('[data-rpe]'); if (b) { e.stopPropagation(); openRpe(b.dataset.rpe); } });
+  bindTimer();
+}
+
 function showView(v) {
   $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
   $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
-  if (v === 'history') renderHistory();
+  if (v === 'history') setHistMode($('#histSeg button.on').dataset.h);
+  if (v === 'timer') tm.render();
   if (v === 'settings') setTimeout(initCourseView, 50);
 }
 
@@ -1094,7 +1342,7 @@ function boot() {
   store.load();
   $('#verLabel').textContent = APP_VERSION;
   initMaps();
-  bind(); bindHome();
+  bind(); bindHome(); bindExtras();
   renderModeSeg(); renderRepList(); render(); renderHome();
   gps.ensure();
   setInterval(() => { R.tick(); render(); }, 100);

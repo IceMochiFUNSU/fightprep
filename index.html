@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.6.0">
+<link rel="stylesheet" href="style.css?v=0.7.0">
 </head>
 <body>
 <div id="app">
@@ -27,6 +27,13 @@
         <div class="hm-days"><small>試合まで あと</small><b id="hmDays">--</b><small>日</small></div>
         <div class="hm-bar"><i id="hmBar"></i></div>
         <div class="hm-meta" id="hmMeta"></div>
+      </div>
+
+      <h2>体重</h2>
+      <div class="hm-wt">
+        <div class="wt-now"><b id="wtNow">--</b><small>kg</small><span id="wtDiff" class="wt-diff"></span></div>
+        <div class="wt-in"><input id="wtInput" inputmode="decimal" placeholder="例 70.2"><button id="wtSave">記録</button></div>
+        <div class="wt-sub" id="wtSub"></div>
       </div>
 
       <h2>今日のメニュー</h2>
@@ -80,9 +87,43 @@
   </section>
 
   <!-- ===== 履歴 ===== -->
+  <!-- ===== タイマー ===== -->
+  <section id="view-timer" class="view">
+    <header class="topbar"><h1>ジムタイマー</h1><span class="pill" id="tmPresetPill"></span></header>
+    <div class="scroll tm">
+      <div class="seg" id="tmPresets">
+        <button data-p="fight">試合 1分×2</button>
+        <button data-p="gym">ジム 3分×3</button>
+        <button data-p="custom">カスタム</button>
+      </div>
+      <div class="tm-face" id="tmFace">
+        <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="tm-bg"/><circle cx="100" cy="100" r="88" class="tm-fg" id="tmRing" pathLength="100"/></svg>
+        <div class="tm-center">
+          <div class="tm-phase" id="tmPhase">準備OK</div>
+          <div class="tm-time" id="tmTime">0:00</div>
+          <div class="tm-round" id="tmRound"></div>
+        </div>
+      </div>
+      <div class="tm-ctrl">
+        <button id="tmReset" class="secondary">リセット</button>
+        <button id="tmMain" class="primary">スタート</button>
+      </div>
+      <div id="tmSettings">
+        <div class="row"><label>ラウンド</label><div class="step" data-k="round"><button data-d="-15">−</button><b></b><button data-d="15">＋</button></div></div>
+        <div class="row"><label>休憩</label><div class="step" data-k="rest"><button data-d="-15">−</button><b></b><button data-d="15">＋</button></div></div>
+        <div class="row"><label>本数</label><div class="step" data-k="rounds"><button data-d="-1">−</button><b></b><button data-d="1">＋</button></div></div>
+        <div class="row"><label>開始前の準備</label><div class="step" data-k="prep"><button data-d="-5">−</button><b></b><button data-d="5">＋</button></div></div>
+        <div class="row"><label for="tmWarn">残り10秒の合図</label><input type="checkbox" id="tmWarn"></div>
+      </div>
+      <p class="hint">開始・終了はゴング風のビープ、残り10秒で拍子木風の連打が鳴ります。音声ガイドは「コース」タブの設定に従います。画面はつけっぱなしにしてください（iPhoneは画面が消えると音が止まることがあります）。</p>
+    </div>
+  </section>
+
+  <!-- ===== 履歴 ===== -->
   <section id="view-history" class="view">
-    <header class="topbar"><h1>履歴</h1></header>
+    <header class="topbar"><div class="seg" id="histSeg"><button data-h="list" class="on">記録一覧</button><button data-h="graph">グラフ</button></div></header>
     <div id="historyList" class="list"></div>
+    <div id="graphView" class="scroll hidden"></div>
   </section>
 
   <!-- ===== 設定 ===== -->
@@ -132,6 +173,17 @@
     <button id="btnUnlock"><i></i><span>長押しで解除</span></button>
   </div>
 
+  <!-- ===== 終了後のコンディション入力 ===== -->
+  <div id="rpeSheet" class="modal hidden">
+    <div class="modal-box">
+      <h3>おつかれ！ きつさを記録</h3>
+      <p class="hint" style="margin:0 0 10px">RPE（主観的なきつさ）1＝楽 … 10＝限界</p>
+      <div class="rpe" id="rpeBtns"></div>
+      <div class="row"><label for="hrInput">最高心拍（任意）</label><input id="hrInput" inputmode="numeric" placeholder="bpm" class="num"></div>
+      <div class="modal-act"><button id="rpeSkip" class="wide subtle">あとで</button><button id="rpeSave" class="wide">保存</button></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 </div>
 
@@ -140,6 +192,8 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</button>
   <button data-view="run">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>計測</button>
+  <button data-view="timer">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4h12M6 20h12M7 4c0 5 10 5 10 8s-10 3-10 8M17 4c0 5-10 5-10 8"/></svg>タイマー</button>
   <button data-view="history">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>履歴</button>
   <button data-view="settings">
@@ -147,6 +201,6 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=0.6.0"></script>
+<script src="app.js?v=0.7.0"></script>
 </body>
 </html>
