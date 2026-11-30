@@ -199,7 +199,7 @@ export const EXERCISES = {
       { bad: '着地で膝が内側に入る', fix: '膝はつま先の方向。足は腰幅のまま着地' },
       { bad: '疲れても回数を続ける', fix: '毎回全力で跳べる回数で止める。つまずきやすくなる' },
     ],
-    cam: { ty: 0.9, tz: 0.3, dist: 1.15, view: 'side' },
+    cam: { ty: 1.02, tz: 0.3, dist: 1.25, view: 'side' },
     pose(rig, p, t, ph) {
       const u = ph.u, E = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
       const BOX = 0.45, ZB = 0.62;                 // 台の上での足首の z
