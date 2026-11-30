@@ -453,10 +453,10 @@ const R = {
 function makeMap(el, opts = {}) {
   const map = L.map(el, Object.assign({ zoomControl: false, attributionControl: true, zoomSnap: 0.25 }, opts))
     .setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 16);
-  // ダークな地図（CARTO Dark Matter / OpenStreetMap）
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 20, maxNativeZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+  // 国土地理院の淡色地図を、色反転でダーク化（キー不要・日本の地図が細かい）
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+    maxZoom: 20, maxNativeZoom: 18, className: 'darktiles',
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>',
   }).addTo(map);
   map.attributionControl.setPrefix(false);
   return map;
@@ -548,14 +548,14 @@ function showDetailRep(s, idx) {
     L.polyline(it.track.map(p => [p[0], p[1]]), { color: '#ffffff', weight: 3, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(detailRepLayer);
   });
   const it = s.items[idx];
-  if (it && (it.track || []).length > 1) drawPacedTrack(detailRepLayer, it.track, { weight: 6 });
+  if (it && (it.track || []).length > 1) drawPacedTrack(detailRepLayer, it.track, { weight: 7 });
   document.querySelectorAll('#detailBody tr[data-rep]').forEach(tr => tr.classList.toggle('sel', +tr.dataset.rep === idx));
 }
 
 function initMaps() {
   runMap = makeMap('runMap');
   runCourseLayer = L.layerGroup().addTo(runMap);
-  trackLine = new RouteLine(runMap, { weight: 6 });
+  trackLine = new RouteLine(runMap, { weight: 7 });
   accCircle = L.circle([0, 0], { radius: 1, color: '#0a84ff', weight: 0, fillOpacity: 0.12, interactive: false });
   posMarker = L.marker([0, 0], { icon: L.divIcon({ className: 'me', html: '<i></i>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 1000 });
   runMap.on('dragstart', () => { follow = false; });

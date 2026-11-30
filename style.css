@@ -142,3 +142,5 @@ td.best{color:var(--yellow);font-weight:800}
 #detailBody .swatch{background:#3a3c42}
 .tapnote{margin-top:4px}
 .mapbtn{background:#1c1d21!important;color:#fff!important;border:1px solid #2c2e34!important}
+
+.darktiles{filter:invert(.92) hue-rotate(200deg) saturate(.35) brightness(.78) contrast(.82)}
