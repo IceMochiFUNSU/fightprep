@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.8.3（試作）';
+const APP_VERSION = '0.9.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -483,8 +483,8 @@ class RouteLine {
   constructor(map, opts = {}) {
     this.w = opts.weight || 6;
     this.group = L.layerGroup().addTo(map);
-    this.glow = L.polyline([], { color: opts.glow || '#ff6a1a', weight: this.w + 12, opacity: 0.16, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
-    this.casing = L.polyline([], { color: '#000', weight: this.w + 4, opacity: 0.6, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
+    this.glow = L.polyline([], { color: opts.glow || '#000000', weight: this.w + 12, opacity: 0.06, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
+    this.casing = L.polyline([], { color: '#ffffff', weight: this.w + 4, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
     this.segs = L.layerGroup().addTo(this.group);
     this.start = null; this.prev = null; this.vs = [];
   }
@@ -547,7 +547,7 @@ function showDetailRep(s, idx) {
   detailRepLayer.clearLayers();
   s.items.forEach((it, i) => {
     if (i === idx || !(it.track || []).length) return;
-    L.polyline(it.track.map(p => [p[0], p[1]]), { color: '#ffffff', weight: 3, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(detailRepLayer);
+    L.polyline(it.track.map(p => [p[0], p[1]]), { color: '#111111', weight: 3, opacity: 0.18, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(detailRepLayer);
   });
   const it = s.items[idx];
   if (it && (it.track || []).length > 1) drawPacedTrack(detailRepLayer, it.track, { weight: 7 });
@@ -939,7 +939,7 @@ function renderHome() {
   }
   const weeks = Math.ceil(days / 7);
   $('#hmMeta').innerHTML = days > 0
-    ? `<span><b>${weeks}</b>週前</span><span>筋トレ予定 <b>${we}</b>日</span><span>ジム予定 <b>${gymDays}</b>日</span>`
+    ? `<span><b>${weeks}週</b>試合まで</span><span><b>${we}日</b>筋トレ予定</span><span><b>${gymDays}日</b>ジム予定</span>`
     : '';
   // 0〜84日（12週）を基準にバーを描く：満タン＝試合当日
   $('#hmBar').style.width = Math.max(0, Math.min(100, (1 - days / 84) * 100)) + '%';
@@ -1241,20 +1241,20 @@ function renderGraphs() {
   let h = '';
   if (useDemo) h += '<p class="banner">実走の記録がまだないので、デモの記録で表示しています。</p>';
   const last = w[w.length - 1];
-  h += `<div class="gcard"><div class="gh"><b>体重</b><small>${last ? `最新 ${last.v.toFixed(1)}kg` : 'ホームから記録'}</small></div>${lineChart({ series: [{ name: '体重', color: '#ff6a1a', pts: w }], ref: WEIGHT_LIMIT, unit: 'kg', fmtY: v => v.toFixed(1) })}</div>`;
-  h += `<div class="gcard"><div class="gh"><b>外周リピート</b><small>下に行くほど速い</small></div>${lineChart({
+  h += `<div class="gcard"><div class="gh"><b>体重</b><small>${last ? `最新 ${last.v.toFixed(1)}kg` : 'ホームから記録'}</small></div>${lineChart({ series: [{ name: '体重', color: '#111111', pts: w }], ref: WEIGHT_LIMIT, unit: 'kg', fmtY: v => v.toFixed(1) })}</div>`;
+  h += `<div class="gcard"><div class="gh"><b>中距離</b><small>下に行くほど速い</small></div>${lineChart({
     series: [
-      { name: 'ベスト', color: '#ffd60a', pts: laps.map(s => ({ t: s.date, v: sec(Math.min(...s.items.map(i => i.totalMs))) })) },
-      { name: '1本目', color: '#ff6a1a', pts: laps.map(s => ({ t: s.date, v: sec(s.items[0].totalMs) })) },
-      { name: '上りベスト', color: '#30d158', pts: laps.filter(s => s.items.some(i => i.climbMs != null)).map(s => ({ t: s.date, v: sec(Math.min(...s.items.filter(i => i.climbMs != null).map(i => i.climbMs))) })) },
+      { name: 'ベスト', color: '#111111', pts: laps.map(s => ({ t: s.date, v: sec(Math.min(...s.items.map(i => i.totalMs))) })) },
+      { name: '1本目', color: '#b5b5b5', pts: laps.map(s => ({ t: s.date, v: sec(s.items[0].totalMs) })) },
+      { name: '上りベスト', color: '#8fb300', pts: laps.filter(s => s.items.some(i => i.climbMs != null)).map(s => ({ t: s.date, v: sec(Math.min(...s.items.filter(i => i.climbMs != null).map(i => i.climbMs))) })) },
     ], invert: true, fmtY: fmtS })}</div>`;
   h += `<div class="gcard"><div class="gh"><b>坂ダッシュ（1分×2）</b><small>1分あたりの平均距離</small></div>${lineChart({
     series: [
-      { name: '1R', color: '#0a84ff', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r1)) })) },
-      { name: '2R', color: '#ff453a', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r2)) })) },
+      { name: '1R', color: '#111111', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r1)) })) },
+      { name: '2R', color: '#e5484d', pts: sims.map(s => ({ t: s.date, v: avg(s.items.map(i => i.r2)) })) },
     ], fmtY: v => Math.round(v) + 'm' })}</div>`;
   const rs = src.filter(s => s.rpe), hs = src.filter(s => s.hr);
-  h += `<div class="gcard"><div class="gh"><b>きつさ（RPE）・最高心拍</b><small>ラン終了後に入力</small></div>${lineChart({ series: [{ name: 'RPE', color: '#bf5af2', pts: rs.map(s => ({ t: s.date, v: s.rpe })) }], fmtY: v => v.toFixed(1), height: 130 })}${hs.length ? lineChart({ series: [{ name: '最高心拍', color: '#ff453a', pts: hs.map(s => ({ t: s.date, v: s.hr })) }], fmtY: v => Math.round(v), height: 130 }) : ''}</div>`;
+  h += `<div class="gcard"><div class="gh"><b>きつさ（RPE）・最高心拍</b><small>ラン終了後に入力</small></div>${lineChart({ series: [{ name: 'RPE', color: '#111111', pts: rs.map(s => ({ t: s.date, v: s.rpe })) }], fmtY: v => v.toFixed(1), height: 130 })}${hs.length ? lineChart({ series: [{ name: '最高心拍', color: '#e5484d', pts: hs.map(s => ({ t: s.date, v: s.hr })) }], fmtY: v => Math.round(v), height: 130 }) : ''}</div>`;
   h += '<p class="hint">GPSの誤差があるので、1回ごとの上下より「数週間の流れ」で見るのがおすすめ（目安）。</p>';
   el.innerHTML = h;
 }
@@ -1285,7 +1285,7 @@ function showView(v) {
   if (v === 'strength') {
     // 初回に読み込む。表示中にもう一度タブを押したら「今日の筋トレ」へ戻す
     const f = $('#stFrame');
-    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.8.3');
+    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.9.0');
   }
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
