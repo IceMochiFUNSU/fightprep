@@ -94,7 +94,7 @@ export const EXERCISES = {
       trunk(rig, h, 0, { pelvis: [0.62, 0], s1: [0.16, 0], s2: [0.12, 0], s3: [0.1, 0] });
       rig.rotW('neck_01', AX.X, -h * 0.28 * DEG);
       for (const [s, k] of SIDES) plant(rig, s, k * 0.13, -0.07, { yaw: 5, pole: V(0.05 * k, 0, 1) });
-      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: -0.01, drop: 0.455, dz: lerp(0.02, 0.12, p), palm: V(0, 0, -1), pole: V(k * 0.4, 0, -1) }); grip(rig, s, k); }
+      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: -0.01, drop: 0.455, dz: lerp(0.02, 0.15, p), palm: V(0, 0, -1), pole: V(k * 0.4, 0, -1) }); grip(rig, s, k); }
     },
   },
 
