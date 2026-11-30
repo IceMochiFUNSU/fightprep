@@ -29,8 +29,8 @@ button{font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:non
 h2{font-size:19px;color:var(--text);margin:30px 0 12px;font-weight:800;letter-spacing:-.01em}
 
 /* セグメント（黒の下線タブ風） */
-.seg{display:flex;background:var(--surface);border-radius:999px;padding:4px;flex:1}
-.seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:14px;padding:9px 6px;border-radius:999px}
+.seg{display:flex;background:var(--surface);border-radius:999px;padding:4px;flex:1;min-width:0}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:14px;padding:9px 6px;border-radius:999px;white-space:nowrap}
 .seg button.on{background:var(--text);color:#fff}
 .seg.locked{opacity:.45}
 
