@@ -1,0 +1,872 @@
+'use strict';
+/* =========================================================
+   Fight Prep — GPS計測 試作版
+   周回リピート（区間タイム自動計測・ゴール自動停止）
+   試合模擬（1分 / 30秒 / 1分）
+   ========================================================= */
+
+const APP_VERSION = '0.2.0（試作）';
+const STORE_KEY = 'fightprep.v1';
+const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
+const SIM_PHASES = [
+  { label: '1R', dur: 60000, work: true },
+  { label: 'インターバル', dur: 30000, work: false },
+  { label: '2R', dur: 60000, work: true },
+];
+const SIM_SET_REST = 180000;       // セット間の休憩の目安（3分）
+const MAX_ACC = 35;                // これより精度が悪い点は使わない（m）
+const MAX_SPEED = 9.5;             // これより速い移動はGPSの飛びとみなす（m/s）
+const TRACK_COLORS = ['#ff9f0a', '#0a84ff', '#30d158', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a', '#ac8e68'];
+const CP_META = {
+  start: { label: 'スタート', color: '#30d158' },
+  climb: { label: '上り終わり', color: '#ffd60a' },
+  goal:  { label: 'ゴール', color: '#ff453a' },
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+/* ---------- 保存 ---------- */
+const store = {
+  data: null,
+  load() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') d = {};
+    d.version = 1;
+    d.course = Object.assign({ start: null, climb: null, goal: null, radius: 20 }, d.course || {});
+    d.settings = Object.assign({ voice: true }, d.settings || {});
+    d.sessions = Array.isArray(d.sessions) ? d.sessions : [];
+    this.data = d;
+  },
+  save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); return true; }
+    catch (e) { toast('保存に失敗しました：' + e.message); return false; }
+  },
+};
+
+/* ---------- 計算・表示の補助 ---------- */
+function dist(a, b) {
+  const R = 6371000, k = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * k, dLng = (b.lng - a.lng) * k;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function offset(p, dx, dy) {
+  return { lat: p.lat + dy / 111320, lng: p.lng + dx / (111320 * Math.cos(p.lat * Math.PI / 180)) };
+}
+function fmtTime(ms) {
+  if (ms == null || !isFinite(ms)) return '--:--';
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+function fmtCountdown(ms) { return fmtTime(Math.ceil(Math.max(0, ms) / 1000) * 1000); }
+function fmtPace(ms, m) {
+  if (!m || m < 30 || !ms) return "--'--\"";
+  const sec = (ms / 1000) / (m / 1000);
+  if (!isFinite(sec) || sec > 1800) return "--'--\"";
+  let mm = Math.floor(sec / 60), ss = Math.round(sec - mm * 60);
+  if (ss === 60) { mm++; ss = 0; }
+  return `${mm}'${String(ss).padStart(2, '0')}"`;
+}
+function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m || 0) + ' m'; }
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function speakTime(ms) {
+  const t = Math.round(ms / 1000), m = Math.floor(t / 60), s = t % 60;
+  return m ? `${m}分${s}秒` : `${s}秒`;
+}
+function pct(a, b) { return b > 0 ? Math.round(a / b * 100) + '%' : '--'; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+let toastTimer = null;
+function toast(msg, ms = 2600) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+/* ---------- 時計（デモ再生では5倍速にする） ---------- */
+const clock = {
+  speed: 1, base: Date.now(), realBase: Date.now(),
+  now() { return this.base + (Date.now() - this.realBase) * this.speed; },
+  setSpeed(s) { this.base = this.now(); this.realBase = Date.now(); this.speed = s; },
+};
+
+/* ---------- 音と音声 ---------- */
+const audio = {
+  ctx: null,
+  unlock() {
+    try {
+      if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) this.ctx = new C(); }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx) {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        g.gain.value = 0; o.connect(g).connect(this.ctx.destination);
+        o.start(); o.stop(this.ctx.currentTime + 0.02);
+      }
+    } catch (e) { /* 無音で続行 */ }
+    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+  },
+  beep(freq = 880, dur = 0.15, times = 1, gap = 0.1) {
+    if (!this.ctx) return;
+    try {
+      const t0 = this.ctx.currentTime + 0.01;
+      for (let i = 0; i < times; i++) {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        const st = t0 + i * (dur + gap);
+        o.type = 'square'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(0.35, st + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+        o.connect(g).connect(this.ctx.destination);
+        o.start(st); o.stop(st + dur + 0.03);
+      }
+    } catch (e) {}
+  },
+  say(text) {
+    if (!store.data.settings.voice || !window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP'; u.rate = 1.1;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  },
+};
+
+/* ---------- 画面をつけっぱなしにする ---------- */
+const wake = {
+  lock: null,
+  async request() {
+    try {
+      if ('wakeLock' in navigator && !this.lock) {
+        this.lock = await navigator.wakeLock.request('screen');
+        this.lock.addEventListener('release', () => { this.lock = null; });
+      }
+    } catch (e) { /* 非対応 or 拒否 */ }
+  },
+  release() { try { if (this.lock) this.lock.release(); } catch (e) {} this.lock = null; },
+};
+
+/* ---------- GPS ---------- */
+const gps = {
+  watchId: null, last: null, lastReal: 0, listeners: [],
+  ensure() {
+    if (demo.active || this.watchId != null) return;
+    if (!('geolocation' in navigator)) { showGpsBanner('この端末では位置情報が使えません。'); return; }
+    this.watchId = navigator.geolocation.watchPosition(
+      p => this.emit({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 99, t: clock.now() }),
+      e => onGpsError(e),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+    );
+  },
+  stop() { if (this.watchId != null) { navigator.geolocation.clearWatch(this.watchId); this.watchId = null; } },
+  emit(pt) {
+    this.last = pt; this.lastReal = Date.now();
+    showGpsBanner(null);
+    this.listeners.forEach(f => f(pt));
+  },
+};
+function onGpsError(e) {
+  if (e && e.code === 1) {
+    showGpsBanner('位置情報が許可されていません。iPhoneの「設定 → プライバシーとセキュリティ → 位置情報サービス」で、Safari（またはこのアプリ）を「使用中のみ・正確な位置情報オン」にしてください。');
+  }
+}
+function showGpsBanner(msg) {
+  const el = $('#gpsBanner');
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.textContent = msg; el.classList.remove('hidden');
+}
+
+/* ---------- デモ再生（架空のGPS） ---------- */
+const demo = {
+  active: false, timer: null, route: null, cum: null, total: 0, s: 0, course: null,
+  start() {
+    const c0 = gps.last ? { lat: gps.last.lat, lng: gps.last.lng } : (store.data.course.start || DEFAULT_CENTER);
+    // 1周800mの四角いコース：南辺を東へ → 東辺を北へ（上り）→ 北辺を西へ → 西辺を南へ
+    const A = offset(c0, -100, -100), B = offset(c0, 100, -100), C = offset(c0, 100, 100), D = offset(c0, -100, 100);
+    this.route = [A, B, C, D, A];
+    this.cum = [0];
+    for (let i = 1; i < this.route.length; i++) this.cum.push(this.cum[i - 1] + dist(this.route[i - 1], this.route[i]));
+    this.total = this.cum[this.cum.length - 1];
+    this.course = { start: A, climb: offset(c0, 100, 20), goal: offset(c0, -100, -85), radius: 15 };
+    this.s = 0;
+    gps.stop();
+    clock.setSpeed(5);
+    this.active = true;
+    this.timer = setInterval(() => this.tick(), 200); // 実時間200ms＝デモ内の1秒
+  },
+  stop() {
+    clearInterval(this.timer); this.timer = null;
+    this.active = false; this.course = null;
+    clock.setSpeed(1);
+    gps.ensure();
+  },
+  toStart() { this.s = 0; },
+  speed() {
+    if (R.state !== 'running' || !R.cur) return 1.3;          // 待機・休憩中は歩き
+    if (R.mode === 'lap') {
+      const el = clock.now() - R.cur.start;
+      return el < 120000 ? 3.1 : 4.4;                         // 前半は上りで遅い
+    }
+    const ph = SIM_PHASES[R.cur.phase];
+    if (!ph || !ph.work) return 1.3;
+    return R.cur.phase === 0 ? 4.6 : 4.0;
+  },
+  pointAt(s) {
+    s = ((s % this.total) + this.total) % this.total;
+    for (let i = 1; i < this.cum.length; i++) {
+      if (s <= this.cum[i]) {
+        const a = this.route[i - 1], b = this.route[i], f = (s - this.cum[i - 1]) / (this.cum[i] - this.cum[i - 1] || 1);
+        return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
+      }
+    }
+    return this.route[0];
+  },
+  tick() {
+    this.s += this.speed() * (0.92 + Math.random() * 0.16);
+    const p = offset(this.pointAt(this.s), (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+    gps.emit({ lat: p.lat, lng: p.lng, acc: 4 + Math.random() * 5, t: clock.now() });
+  },
+};
+function activeCourse() { return demo.active ? demo.course : store.data.course; }
+function courseReady(c) { return !!(c && c.start && c.goal); }
+
+/* ---------- 通過判定（ゲート） ---------- */
+// 半径内に入ったら「いちばん近づいた瞬間」を記録し、半径から出たか4秒更新がなければ確定する
+function newGate(p) { return { p, state: 'wait', best: null, lastImprove: 0 }; }
+function gateStep(g, pt, radius) {
+  const d = dist(pt, g.p);
+  if (g.state === 'wait') {
+    if (d <= radius) { g.state = 'inside'; g.best = { d, t: pt.t }; g.lastImprove = pt.t; }
+    return false;
+  }
+  if (g.state === 'inside') {
+    if (d < g.best.d) { g.best = { d, t: pt.t }; g.lastImprove = pt.t; }
+    if (d > radius || pt.t - g.lastImprove > 4000) { g.state = 'done'; return true; }
+  }
+  return false;
+}
+function gateStale(g, now) {
+  if (g && g.state === 'inside' && now - g.lastImprove > 4000) { g.state = 'done'; return true; }
+  return false;
+}
+function packPt(pt, start) { return [+pt.lat.toFixed(6), +pt.lng.toFixed(6), Math.round((pt.t - start) / 100) / 10]; }
+
+/* ---------- 計測の本体 ---------- */
+const R = {
+  mode: 'lap',          // lap | sim
+  state: 'idle',        // idle | countdown | running | result
+  session: null, cur: null, cdEnd: 0, cdLast: 0, restStart: 0, restCue: false, hiddenAt: null,
+
+  isActive() { return this.state === 'countdown' || this.state === 'running'; },
+
+  setMode(m) {
+    if (this.session) { toast('計測中はモードを切り替えられません。「終了」を押してから切り替えてください。'); return; }
+    this.mode = m; renderModeSeg(); renderRepList(); render();
+  },
+
+  start() {
+    audio.unlock();
+    wake.request();
+    gps.ensure();
+    if (!this.session) {
+      const c = activeCourse();
+      this.session = {
+        id: 's' + Date.now().toString(36), type: this.mode, date: Date.now(), demo: demo.active, items: [],
+        course: this.mode === 'lap' && c ? { start: c.start, climb: c.climb, goal: c.goal, radius: c.radius } : null,
+      };
+    }
+    if (demo.active && this.mode === 'lap') demo.toStart();
+    this.state = 'countdown';
+    this.cdEnd = clock.now() + 3000;
+    this.cdLast = 4;
+    trackLine.setLatLngs([]);
+    renderModeSeg(); render();
+  },
+
+  begin(now) {
+    this.state = 'running';
+    audio.beep(1320, 0.45);
+    const base = { start: now, dist: 0, track: [], lastPt: null };
+    if (this.mode === 'lap') {
+      const c = activeCourse();
+      base.climbMs = null;
+      base.gates = {
+        climb: c && c.climb ? newGate(c.climb) : null,
+        goal: c && c.goal ? newGate(c.goal) : null,
+      };
+      audio.say(`${this.session.items.length + 1}本目、スタート`);
+    } else {
+      base.phase = 0; base.phaseStart = now; base.dists = [0, 0, 0]; base.cues = {};
+      audio.say('1ラウンド、スタート');
+    }
+    this.cur = base;
+    if (gps.last && Date.now() - gps.lastReal < 3000) this.addPoint(Object.assign({}, gps.last, { t: now }));
+    render();
+  },
+
+  onPoint(pt) { if (this.state === 'running' && this.cur) this.addPoint(pt); },
+
+  addPoint(pt) {
+    const c = this.cur;
+    if (!c || pt.acc > MAX_ACC || pt.t < c.start) return;
+    if (this.mode === 'lap') { this.checkGates(pt); if (this.state !== 'running') return; }
+    const last = c.lastPt;
+    if (!last) { c.lastPt = pt; c.track.push(packPt(pt, c.start)); trackLine.addLatLng([pt.lat, pt.lng]); return; }
+    const d = dist(last, pt), dt = (pt.t - last.t) / 1000;
+    if (dt <= 0 || d / dt > MAX_SPEED) return;                        // GPSの飛び
+    if (d < Math.max(2.5, Math.min(pt.acc, 20) * 0.35)) return;       // 止まっている時のブレ
+    c.dist += d;
+    if (this.mode === 'sim' && c.phase < c.dists.length) c.dists[c.phase] += d;
+    c.lastPt = pt;
+    c.track.push(packPt(pt, c.start));
+    trackLine.addLatLng([pt.lat, pt.lng]);
+  },
+
+  checkGates(pt) {
+    const c = this.cur, g = c.gates, radius = (activeCourse() || {}).radius || 20, el = pt.t - c.start;
+    if (g.climb && g.climb.state !== 'done' && gateStep(g.climb, pt, radius)) this.onClimb();
+    const armed = g.goal && ((g.climb ? g.climb.state === 'done' : true) && el > 30000 || el > 150000);
+    if (armed && g.goal.state !== 'done' && gateStep(g.goal, pt, radius)) this.finishRep(g.goal.best.t, false);
+  },
+
+  onClimb() {
+    const c = this.cur;
+    c.climbMs = c.gates.climb.best.t - c.start;
+    audio.beep(990, 0.12, 2);
+    audio.say(`上り、${speakTime(c.climbMs)}`);
+  },
+
+  finishRep(endT, manual) {
+    const c = this.cur;
+    const total = Math.round(endT - c.start);
+    const item = {
+      start: Date.now() - Math.round((clock.now() - c.start) / clock.speed),
+      totalMs: total,
+      climbMs: c.climbMs != null ? Math.round(c.climbMs) : null,
+      secondMs: c.climbMs != null ? Math.round(total - c.climbMs) : null,
+      dist: Math.round(c.dist), manual: !!manual, track: c.track,
+    };
+    this.session.items.push(item);
+    this.persist();
+    this.cur = null; this.state = 'result'; this.restStart = endT; this.restCue = false;
+    audio.beep(660, 0.3, 3);
+    audio.say(`${manual ? 'ストップ' : 'ゴール'}。${speakTime(total)}`);
+    renderRepList(); render();
+  },
+
+  finishSet(endT) {
+    const c = this.cur;
+    const item = {
+      start: Date.now() - Math.round((clock.now() - c.start) / clock.speed),
+      r1: Math.round(c.dists[0]), rest: Math.round(c.dists[1]), r2: Math.round(c.dists[2]), track: c.track,
+    };
+    this.session.items.push(item);
+    this.persist();
+    this.cur = null; this.state = 'result'; this.restStart = endT; this.restCue = false;
+    audio.beep(660, 0.3, 3);
+    audio.say(`終了。1ラウンド${item.r1}メートル、2ラウンド${item.r2}メートル`);
+    renderRepList(); render();
+  },
+
+  persist() {
+    const list = store.data.sessions;
+    if (!list.some(s => s.id === this.session.id)) list.push(this.session);
+    store.save();
+  },
+
+  tick() {
+    const now = clock.now();
+    if (this.state === 'countdown') {
+      const left = Math.ceil((this.cdEnd - now) / 1000);
+      if (left !== this.cdLast && left > 0) { this.cdLast = left; audio.beep(880, 0.12); }
+      if (now >= this.cdEnd) this.begin(this.cdEnd);
+      return;
+    }
+    if (this.state === 'running' && this.mode === 'lap') {
+      const g = this.cur.gates;
+      if (gateStale(g.climb, now)) this.onClimb();
+      if (gateStale(g.goal, now)) this.finishRep(g.goal.best.t, false);
+      return;
+    }
+    if (this.state === 'running' && this.mode === 'sim') {
+      const c = this.cur, ph = SIM_PHASES[c.phase], left = ph.dur - (now - c.phaseStart);
+      if (ph.work && left <= 10000 && !c.cues['10w' + c.phase]) { c.cues['10w' + c.phase] = 1; audio.say('ラスト10秒'); }
+      if (!ph.work && left <= 10000 && !c.cues.r10) { c.cues.r10 = 1; audio.say('あと10秒'); }
+      if (!ph.work) {
+        const s = Math.ceil(left / 1000);
+        if (s >= 1 && s <= 3 && !c.cues['cd' + s]) { c.cues['cd' + s] = 1; audio.beep(880, 0.12); }
+      }
+      if (left <= 0) {
+        const end = c.phaseStart + ph.dur;
+        c.phase++;
+        if (c.phase >= SIM_PHASES.length) { this.finishSet(end); return; }
+        c.phaseStart = end;
+        if (SIM_PHASES[c.phase].work) { audio.beep(1320, 0.45); audio.say('2ラウンド、スタート'); }
+        else { audio.beep(660, 0.25, 3); audio.say('インターバル。歩いて呼吸を整えて'); }
+      }
+      return;
+    }
+    if (this.state === 'result' && this.mode === 'sim' && !this.restCue && now - this.restStart >= SIM_SET_REST) {
+      this.restCue = true; audio.beep(880, 0.2, 2); audio.say('3分経過。次のセットにいけます');
+    }
+  },
+
+  mainButton() {
+    const now = clock.now();
+    if (this.state === 'idle' || this.state === 'result') { this.start(); return; }
+    if (this.state === 'countdown') {
+      this.state = this.session && this.session.items.length ? 'result' : 'idle';
+      if (this.state === 'idle') { this.session = null; wake.release(); renderModeSeg(); }
+      render(); return;
+    }
+    if (this.state === 'running') {
+      if (this.mode === 'lap') { this.finishRep(now, true); return; }
+      if (confirm('このセットを中止しますか？（このセットの記録は保存されません）')) {
+        this.cur = null;
+        this.state = this.session.items.length ? 'result' : 'idle';
+        if (this.state === 'idle') { this.session = null; wake.release(); renderModeSeg(); }
+        trackLine.setLatLngs([]);
+        render();
+      }
+    }
+  },
+
+  endSession() {
+    if (this.isActive()) return;
+    const n = this.session ? this.session.items.length : 0;
+    this.session = null; this.cur = null; this.state = 'idle';
+    wake.release();
+    trackLine.setLatLngs([]);
+    renderModeSeg(); renderRepList(); render();
+    if (n) toast(`保存しました（${n}${this.mode === 'lap' ? '本' : 'セット'}）`);
+  },
+};
+
+/* ---------- 地図 ---------- */
+function makeMap(el, opts = {}) {
+  const map = L.map(el, Object.assign({ zoomControl: false, attributionControl: true }, opts))
+    .setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 16);
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+    maxZoom: 19, maxNativeZoom: 18,
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>',
+  }).addTo(map);
+  map.attributionControl.setPrefix(false);
+  return map;
+}
+function drawCourse(layer, c) {
+  layer.clearLayers();
+  if (!c) return;
+  ['start', 'climb', 'goal'].forEach(k => {
+    const p = c[k]; if (!p) return;
+    const m = CP_META[k];
+    L.circle([p.lat, p.lng], { radius: c.radius || 20, color: m.color, weight: 1, fillColor: m.color, fillOpacity: 0.15 }).addTo(layer);
+    L.circleMarker([p.lat, p.lng], { radius: 7, color: '#000', weight: 2, fillColor: m.color, fillOpacity: 1 })
+      .bindTooltip(m.label, { direction: 'top', offset: [0, -6] }).addTo(layer);
+  });
+}
+
+let runMap, runCourseLayer, trackLine, posMarker, accCircle, follow = true, firstFix = true;
+let courseMap, courseLayer, courseMe, pickMode = null;
+let detailMap, detailLayer, detailId = null;
+
+function initMaps() {
+  runMap = makeMap('runMap');
+  runCourseLayer = L.layerGroup().addTo(runMap);
+  trackLine = L.polyline([], { color: '#ff6a1a', weight: 6, opacity: 0.9, lineJoin: 'round' }).addTo(runMap);
+  accCircle = L.circle([0, 0], { radius: 1, color: '#0a84ff', weight: 0, fillOpacity: 0.12 });
+  posMarker = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 3, fillColor: '#0a84ff', fillOpacity: 1 });
+  runMap.on('dragstart', () => { follow = false; });
+  drawCourse(runCourseLayer, activeCourse());
+}
+
+gps.listeners.push(pt => {
+  const ll = [pt.lat, pt.lng];
+  if (!runMap.hasLayer(posMarker)) { posMarker.addTo(runMap); accCircle.addTo(runMap); }
+  posMarker.setLatLng(ll); accCircle.setLatLng(ll); accCircle.setRadius(pt.acc);
+  if (firstFix) { firstFix = false; runMap.setView(ll, 17); }
+  else if (follow) runMap.panTo(ll, { animate: false });
+  if (courseMe) { courseMe.setLatLng(ll); if (!courseMap.hasLayer(courseMe)) courseMe.addTo(courseMap); }
+  R.onPoint(pt);
+});
+
+/* ---------- 描画 ---------- */
+function renderModeSeg() {
+  $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === R.mode));
+  $('#modeSeg').classList.toggle('locked', !!R.session);
+}
+
+function renderGpsPill() {
+  const el = $('#gpsPill');
+  el.className = 'pill';
+  if (!gps.last || Date.now() - gps.lastReal > 6000) { el.textContent = gps.last ? 'GPS 待機中' : 'GPS 取得中'; return; }
+  const a = Math.round(gps.last.acc);
+  el.textContent = `GPS ±${a}m`;
+  el.classList.add(a <= 10 ? 'good' : a <= 20 ? 'ok' : 'bad');
+}
+
+function render() {
+  const now = clock.now(), s = R.state, m = R.mode;
+  const items = R.session ? R.session.items : [];
+  let phase = '', big = '0:00', bigCls = '', sub = '';
+  let st = m === 'lap' ? [['--', '距離'], ['--', 'ペース'], ['--', '上りタイム']] : [['--', '1Rの距離'], ['--', '2Rの距離'], ['--', '2R ÷ 1R']];
+
+  if (s === 'idle') {
+    const c = activeCourse();
+    phase = m === 'lap' ? '周回リピート' : '試合模擬（1分 / 30秒 / 1分）';
+    big = m === 'lap' ? '0:00' : '1:00';
+    sub = m === 'lap'
+      ? (courseReady(c) ? (c.climb ? 'コース登録済み：上り区間とゴールを自動計測' : 'コース登録済み：ゴール通過で自動停止') : 'コース未登録：ストップは手動（「コース」タブで登録できます）')
+      : 'スタートの3秒後に1Rが始まります';
+  } else if (s === 'countdown') {
+    phase = m === 'lap' ? `${items.length + 1}本目` : `${items.length + 1}セット目`;
+    big = String(Math.max(1, Math.ceil((R.cdEnd - now) / 1000)));
+    sub = 'まもなくスタート';
+  } else if (s === 'running' && m === 'lap') {
+    const c = R.cur, el = now - c.start;
+    phase = `${items.length + 1}本目　走行中`;
+    big = fmtTime(el); bigCls = 'work';
+    st = [[fmtDist(c.dist), '距離'], [fmtPace(el, c.dist), 'ペース'],
+          [c.climbMs != null ? fmtTime(c.climbMs) : '計測中', '上りタイム']];
+    sub = gateHint(c);
+  } else if (s === 'running' && m === 'sim') {
+    const c = R.cur, ph = SIM_PHASES[c.phase], left = ph.dur - (now - c.phaseStart);
+    phase = `${items.length + 1}セット目　${ph.label}`;
+    big = fmtCountdown(left); bigCls = ph.work ? 'work' : 'rest';
+    sub = ph.work ? '全力で動き続ける' : '歩いて呼吸を整える';
+    const r1 = Math.round(c.dists[0]), r2 = Math.round(c.dists[2]);
+    st = [[r1 + ' m', '1Rの距離'], [c.phase >= 2 ? r2 + ' m' : '--', '2Rの距離'], [c.phase >= 2 ? pct(r2, r1) : '--', '2R ÷ 1R']];
+  } else if (s === 'result' && m === 'lap') {
+    const last = items[items.length - 1], rest = now - R.restStart;
+    phase = `${items.length}本目 完了 — 休憩中`;
+    big = fmtTime(last.totalMs);
+    sub = `休憩 ${fmtTime(rest)}　｜　準備ができたら「次の1本」`;
+    st = [[fmtDist(last.dist), '距離'], [fmtPace(last.totalMs, last.dist), 'ペース'],
+          [last.climbMs != null ? fmtTime(last.climbMs) : '--', '上りタイム']];
+  } else if (s === 'result' && m === 'sim') {
+    const last = items[items.length - 1], left = SIM_SET_REST - (now - R.restStart);
+    phase = `${items.length}セット目 完了 — セット間の休憩`;
+    big = left > 0 ? fmtCountdown(left) : '+' + fmtTime(-left); bigCls = 'rest';
+    sub = left > 0 ? '次のセットまで（目安3分）' : '3分経過。準備ができたら「次のセット」';
+    st = [[last.r1 + ' m', '1Rの距離'], [last.r2 + ' m', '2Rの距離'], [pct(last.r2, last.r1), '2R ÷ 1R']];
+  }
+
+  $('#phaseLabel').textContent = phase;
+  const bt = $('#bigTime'); bt.textContent = big; bt.className = 'bigtime ' + bigCls;
+  $('#subLine').textContent = sub;
+  [1, 2, 3].forEach(i => { $('#st' + i).textContent = st[i - 1][0]; $('#st' + i + 'l').textContent = st[i - 1][1]; });
+
+  const btn = $('#btnMain');
+  btn.className = 'primary';
+  if (s === 'idle') btn.textContent = 'スタート';
+  else if (s === 'countdown') { btn.textContent = 'キャンセル'; btn.classList.add('cancel'); }
+  else if (s === 'running') { btn.textContent = m === 'lap' ? 'ストップ' : '中止'; btn.classList.add('stop'); }
+  else { btn.textContent = m === 'lap' ? '次の1本' : '次のセット'; btn.classList.add('next'); }
+  $('#btnEnd').classList.toggle('hidden', s !== 'result');
+
+  $('#demoBanner').classList.toggle('hidden', !demo.active);
+  renderGpsPill();
+
+  if (!$('#lockOverlay').classList.contains('hidden')) {
+    $('#lkPhase').textContent = phase;
+    const lt = $('#lkTime'); lt.textContent = big; lt.className = 'lk-time ' + bigCls;
+    $('#lkSub').textContent = s === 'running' && m === 'lap' ? `${st[0][0]}　${st[1][0]}` : sub;
+  }
+}
+
+function gateHint(c) {
+  const g = c.gates, p = gps.last;
+  if (!g.goal && !g.climb) return 'コース未登録：ゴールで「ストップ」を押してください';
+  if (!p) return '';
+  if (g.climb && g.climb.state !== 'done') return `上り終わりまで 約${Math.round(dist(p, g.climb.p))} m`;
+  if (g.goal) return `ゴールまで 約${Math.round(dist(p, g.goal.p))} m（通過で自動停止）`;
+  return '';
+}
+
+function prevSession(type, isDemo, excludeId) {
+  return store.data.sessions
+    .filter(s => s.type === type && !!s.demo === !!isDemo && s.id !== excludeId && s.items.length)
+    .sort((a, b) => b.date - a.date)[0] || null;
+}
+
+function renderRepList() {
+  const el = $('#repList');
+  const items = R.session ? R.session.items : [];
+  const prev = prevSession(R.mode, demo.active, R.session && R.session.id);
+  let html = '';
+  if (R.mode === 'lap') {
+    const best = items.length ? Math.min(...items.map(i => i.totalMs)) : null;
+    items.forEach((it, i) => {
+      html += `<div class="rep"><span><b class="${it.totalMs === best && items.length > 1 ? 'best' : ''}">${i + 1}本目　${fmtTime(it.totalMs)}</b>${it.manual ? ' <small>手動</small>' : ''}</span>
+        <small>上り ${it.climbMs != null ? fmtTime(it.climbMs) : '--'}　後半 ${it.secondMs != null ? fmtTime(it.secondMs) : '--'}</small></div>`;
+    });
+    if (prev) {
+      const f = prev.items[0];
+      html += `<div class="rep prev"><span>前回（${fmtDate(prev.date)}）1本目</span><small>${fmtTime(f.totalMs)}　上り ${f.climbMs != null ? fmtTime(f.climbMs) : '--'}</small></div>`;
+    }
+  } else {
+    items.forEach((it, i) => {
+      html += `<div class="rep"><span><b>${i + 1}セット目</b></span><small>1R ${it.r1}m　2R ${it.r2}m　${pct(it.r2, it.r1)}</small></div>`;
+    });
+    if (prev) {
+      const f = prev.items[0];
+      html += `<div class="rep prev"><span>前回（${fmtDate(prev.date)}）1セット目</span><small>1R ${f.r1}m　2R ${f.r2}m</small></div>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+/* ---------- 履歴 ---------- */
+function sessionSummary(s) {
+  if (s.type === 'lap') {
+    const best = Math.min(...s.items.map(i => i.totalMs));
+    const climbs = s.items.filter(i => i.climbMs != null).map(i => i.climbMs);
+    return {
+      main: `${s.items.length}本　ベスト ${fmtTime(best)}`,
+      sub: climbs.length ? `上りベスト ${fmtTime(Math.min(...climbs))}　｜　1本目 ${fmtTime(s.items[0].totalMs)}` : `1本目 ${fmtTime(s.items[0].totalMs)}`,
+    };
+  }
+  const r1 = Math.round(s.items.reduce((a, i) => a + i.r1, 0) / s.items.length);
+  const r2 = Math.round(s.items.reduce((a, i) => a + i.r2, 0) / s.items.length);
+  return { main: `${s.items.length}セット　1R平均 ${r1} m`, sub: `2R平均 ${r2} m　｜　2R ÷ 1R ${pct(r2, r1)}` };
+}
+
+function renderHistory() {
+  const list = store.data.sessions.filter(s => s.items && s.items.length).sort((a, b) => b.date - a.date);
+  const el = $('#historyList');
+  if (!list.length) { el.innerHTML = '<p class="empty">まだ記録がありません。<br>「計測」タブから走ってみよう。</p>'; return; }
+  el.innerHTML = list.map(s => {
+    const sm = sessionSummary(s);
+    return `<button class="card" data-id="${esc(s.id)}">
+      <div class="t"><span>${fmtDate(s.date)}</span><span><span class="tag ${s.type}">${s.type === 'lap' ? '周回リピート' : '試合模擬'}</span>${s.demo ? '<span class="tag demo">デモ</span>' : ''}</span></div>
+      <div class="m">${sm.main}</div><div class="s">${sm.sub}</div></button>`;
+  }).join('');
+}
+
+function openDetail(id) {
+  const s = store.data.sessions.find(x => x.id === id);
+  if (!s) return;
+  detailId = id;
+  $('#detail').classList.remove('hidden');
+  $('#detailTitle').textContent = `${fmtDate(s.date)}　${s.type === 'lap' ? '周回リピート' : '試合模擬'}`;
+  if (!detailMap) { detailMap = makeMap('detailMap'); detailLayer = L.layerGroup().addTo(detailMap); }
+  setTimeout(() => {
+    detailMap.invalidateSize();
+    detailLayer.clearLayers();
+    if (s.course) { const cl = L.layerGroup().addTo(detailLayer); drawCourse(cl, s.course); }
+    const bounds = [];
+    s.items.forEach((it, i) => {
+      const ll = (it.track || []).map(p => [p[0], p[1]]);
+      if (ll.length > 1) { L.polyline(ll, { color: TRACK_COLORS[i % TRACK_COLORS.length], weight: 5, opacity: 0.85 }).addTo(detailLayer); bounds.push(...ll); }
+    });
+    if (bounds.length) detailMap.fitBounds(bounds, { padding: [24, 24] });
+  }, 60);
+
+  let html = '';
+  if (s.type === 'lap') {
+    const best = Math.min(...s.items.map(i => i.totalMs));
+    const climbs = s.items.filter(i => i.climbMs != null).map(i => i.climbMs);
+    const bestClimb = climbs.length ? Math.min(...climbs) : null;
+    html += `<table><tr><th>本数</th><th>タイム</th><th>上り</th><th>後半</th><th>距離</th><th>ペース</th></tr>`;
+    s.items.forEach((it, i) => {
+      html += `<tr><td><span class="swatch" style="background:${TRACK_COLORS[i % TRACK_COLORS.length]}"></span>${i + 1}本目${it.manual ? '<small>（手動）</small>' : ''}</td>
+        <td class="${it.totalMs === best ? 'best' : ''}">${fmtTime(it.totalMs)}</td>
+        <td class="${it.climbMs != null && it.climbMs === bestClimb ? 'best' : ''}">${it.climbMs != null ? fmtTime(it.climbMs) : '--'}</td>
+        <td>${it.secondMs != null ? fmtTime(it.secondMs) : '--'}</td>
+        <td>${Math.round(it.dist)} m</td><td>${fmtPace(it.totalMs, it.dist)}</td></tr>`;
+    });
+    html += '</table>';
+    if (s.items.length > 1) {
+      const drop = s.items[s.items.length - 1].totalMs - s.items[0].totalMs;
+      html += `<p class="note">最後の1本は1本目より ${drop >= 0 ? '+' : '-'}${Math.abs(Math.round(drop / 1000))}秒。落ち幅が小さいほど、後半まで出力を保てている目安になります。</p>`;
+    }
+  } else {
+    html += `<table><tr><th>セット</th><th>1R</th><th>2R</th><th>2R ÷ 1R</th></tr>`;
+    s.items.forEach((it, i) => {
+      html += `<tr><td><span class="swatch" style="background:${TRACK_COLORS[i % TRACK_COLORS.length]}"></span>${i + 1}セット目</td><td>${it.r1} m</td><td>${it.r2} m</td><td>${pct(it.r2, it.r1)}</td></tr>`;
+    });
+    html += '</table><p class="note">「2R ÷ 1R」が100%に近いほど、2Rで失速していない目安になります。GPSの誤差があるため、数mの差は誤差の範囲として見てください。</p>';
+  }
+  $('#detailBody').innerHTML = html;
+}
+
+/* ---------- コース設定 ---------- */
+function renderCourse() {
+  const c = store.data.course;
+  ['start', 'climb', 'goal'].forEach(k => {
+    $('#cp-' + k).textContent = c[k] ? `登録済み（${c[k].lat.toFixed(5)}, ${c[k].lng.toFixed(5)}）` : '未登録';
+  });
+  $$('.cp-row button[data-act="tap"]').forEach(b => b.classList.toggle('on', b.closest('.cp-row').dataset.cp === pickMode));
+  $('#courseHint').textContent = pickMode
+    ? `地図をタップして「${CP_META[pickMode].label}」の場所を指定してください。`
+    : '「地図で」を押してから地図をタップすると、その地点を登録できます。現地なら「現在地」でも登録できます。';
+  $('#radiusSel').value = String(c.radius || 20);
+  if (courseLayer) drawCourse(courseLayer, c);
+  if (runCourseLayer) drawCourse(runCourseLayer, activeCourse());
+}
+
+function setCheckpoint(k, ll) {
+  if (R.session) { toast('計測中はコースを変更できません'); return; }
+  store.data.course[k] = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) };
+  store.save();
+  pickMode = null;
+  renderCourse();
+  toast(`${CP_META[k].label}を登録しました`);
+}
+
+function initCourseView() {
+  if (courseMap) { courseMap.invalidateSize(); renderCourse(); return; }
+  courseMap = makeMap('courseMap');
+  courseLayer = L.layerGroup().addTo(courseMap);
+  courseMe = L.circleMarker([0, 0], { radius: 6, color: '#fff', weight: 2, fillColor: '#0a84ff', fillOpacity: 1 });
+  const c = store.data.course;
+  const pts = ['start', 'climb', 'goal'].map(k => c[k]).filter(Boolean);
+  if (pts.length) courseMap.fitBounds(pts.map(p => [p.lat, p.lng]), { padding: [60, 60], maxZoom: 17 });
+  else if (gps.last) courseMap.setView([gps.last.lat, gps.last.lng], 17);
+  courseMap.on('click', e => { if (pickMode) setCheckpoint(pickMode, e.latlng); });
+  renderCourse();
+}
+
+/* ---------- ロック画面 ---------- */
+function showLock() { $('#lockOverlay').classList.remove('hidden'); render(); }
+function hideLock() { $('#lockOverlay').classList.add('hidden'); }
+
+/* ---------- バックアップ ---------- */
+async function exportData() {
+  const json = JSON.stringify(store.data);
+  const d = new Date();
+  const name = `fightprep-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Fight Prep バックアップ' }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+function importData(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    let d;
+    try { d = JSON.parse(fr.result); } catch (e) { toast('ファイルを読み込めませんでした'); return; }
+    if (!d || !Array.isArray(d.sessions)) { toast('このアプリのバックアップではないようです'); return; }
+    const have = new Set(store.data.sessions.map(s => s.id));
+    const add = d.sessions.filter(s => s && s.id && Array.isArray(s.items) && !have.has(s.id));
+    if (!confirm(`記録 ${add.length}件を追加します。よろしいですか？`)) return;
+    store.data.sessions.push(...add);
+    const c = store.data.course;
+    if (!c.start && !c.goal && d.course) store.data.course = Object.assign({ radius: 20 }, d.course);
+    store.save();
+    renderCourse(); renderHistory(); renderRepList();
+    toast(`${add.length}件を追加しました`);
+  };
+  fr.readAsText(file);
+}
+
+/* ---------- イベント ---------- */
+function showView(v) {
+  $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
+  $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
+  if (v === 'history') renderHistory();
+  if (v === 'settings') setTimeout(initCourseView, 50);
+}
+
+function bind() {
+  $$('.tabbar button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  $$('#modeSeg button').forEach(b => b.addEventListener('click', () => R.setMode(b.dataset.mode)));
+  $('#btnMain').addEventListener('click', () => R.mainButton());
+  $('#btnEnd').addEventListener('click', () => R.endSession());
+  $('#btnFollow').addEventListener('click', () => { follow = true; if (gps.last) runMap.setView([gps.last.lat, gps.last.lng], Math.max(runMap.getZoom(), 17)); });
+  $('#btnLock').addEventListener('click', showLock);
+
+  const ub = $('#btnUnlock');
+  let holdT = null;
+  ub.addEventListener('pointerdown', e => { e.preventDefault(); ub.classList.add('holding'); holdT = setTimeout(() => { ub.classList.remove('holding'); hideLock(); }, 1200); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => ub.addEventListener(ev, () => { clearTimeout(holdT); ub.classList.remove('holding'); }));
+  ub.addEventListener('contextmenu', e => e.preventDefault());
+
+  $('#historyList').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(c.dataset.id); });
+  $('#detailBack').addEventListener('click', () => { $('#detail').classList.add('hidden'); detailId = null; });
+  $('#detailDel').addEventListener('click', () => {
+    if (!detailId) return;
+    if (R.session && R.session.id === detailId) { toast('計測中の記録は削除できません'); return; }
+    if (!confirm('この記録を削除しますか？（元に戻せません）')) return;
+    store.data.sessions = store.data.sessions.filter(s => s.id !== detailId);
+    store.save();
+    $('#detail').classList.add('hidden'); detailId = null;
+    renderHistory(); renderRepList();
+  });
+
+  $$('.cp-row').forEach(row => {
+    const k = row.dataset.cp;
+    row.querySelector('[data-act="tap"]').addEventListener('click', () => { pickMode = pickMode === k ? null : k; renderCourse(); });
+    row.querySelector('[data-act="here"]').addEventListener('click', () => {
+      if (demo.active) { toast('デモ再生中は現在地で登録できません'); return; }
+      if (!gps.last || Date.now() - gps.lastReal > 6000) { toast('GPSを取得中です。少し待ってからもう一度押してください'); return; }
+      if (gps.last.acc > 20) { toast(`GPSの誤差が大きいです（±${Math.round(gps.last.acc)}m）。少し待ってからもう一度押してください`); return; }
+      setCheckpoint(k, gps.last);
+    });
+  });
+  $('#radiusSel').addEventListener('change', e => { store.data.course.radius = +e.target.value; store.save(); renderCourse(); });
+  $('#voiceChk').checked = store.data.settings.voice;
+  $('#voiceChk').addEventListener('change', e => { store.data.settings.voice = e.target.checked; store.save(); });
+  $('#btnClearCourse').addEventListener('click', () => {
+    if (R.session) { toast('計測中はコースを変更できません'); return; }
+    if (!confirm('登録したスタート・上り終わり・ゴールを消しますか？')) return;
+    Object.assign(store.data.course, { start: null, climb: null, goal: null });
+    store.save(); renderCourse(); render();
+  });
+
+  $('#btnDemo').addEventListener('click', () => {
+    if (R.session) { toast('計測中は切り替えられません'); return; }
+    if (demo.active) demo.stop(); else demo.start();
+    $('#btnDemo').textContent = demo.active ? 'デモ再生を終了する' : 'デモ再生を開始（5倍速）';
+    $('#btnDemo').classList.toggle('on', demo.active);
+    firstFix = true; follow = true;
+    drawCourse(runCourseLayer, activeCourse());
+    if (demo.active) { toast('デモ再生を開始しました。「計測」タブでスタートを押してください'); }
+    renderRepList(); render();
+  });
+
+  $('#btnExport').addEventListener('click', exportData);
+  $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (R.isActive()) R.hiddenAt = Date.now();
+    } else {
+      if (R.session) wake.request();
+      if (R.hiddenAt) {
+        const sec = Math.round((Date.now() - R.hiddenAt) / 1000);
+        R.hiddenAt = null;
+        if (sec >= 3) toast(`画面が消えていた約${sec}秒間は、GPSが記録されていない可能性があります`, 4500);
+      }
+    }
+  });
+}
+
+/* ---------- 起動 ---------- */
+function boot() {
+  store.load();
+  $('#verLabel').textContent = APP_VERSION;
+  initMaps();
+  bind();
+  renderModeSeg(); renderRepList(); render();
+  gps.ensure();
+  setInterval(() => { R.tick(); render(); }, 100);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+document.addEventListener('DOMContentLoaded', boot);

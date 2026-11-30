@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>種目 | Fight Prep</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{--bg:#0b0b0c;--card:#151619;--line:#24262b;--txt:#f2f2f3;--sub:#9a9ca3;--acc:#ff6a1a;--acc2:#ffa424;--ok:#36d07a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Helvetica Neue",sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px 6px}
+header a{color:var(--sub);text-decoration:none;font-size:15px}
+.ttl{padding:2px 16px 12px}
+.ttl .cat{font-size:12px;color:var(--acc);font-weight:700;letter-spacing:.08em}
+.ttl h1{font-size:30px;font-weight:900;font-style:italic;letter-spacing:-.01em;line-height:1.15}
+.ttl .en{color:var(--sub);font-size:13px;margin-top:2px}
+.stage{position:relative;height:min(62vh,560px);margin:0 10px;border-radius:22px;overflow:hidden;background:#0b0b0c;border:1px solid var(--line)}
+.stage canvas{display:block;touch-action:none}
+.ovl{position:absolute;pointer-events:none}
+.legend{top:12px;left:12px;display:flex;flex-direction:column;gap:6px}
+.lg{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;background:rgba(11,11,12,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 10px 5px 8px;border-radius:999px}
+.dot{width:10px;height:10px;border-radius:50%}
+.d1{background:var(--acc);box-shadow:0 0 10px var(--acc)}.d2{background:var(--acc2);opacity:.75}
+.look{top:12px;right:12px;pointer-events:auto;display:flex;background:rgba(11,11,12,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:3px}
+.look button,.views button{border:0;background:none;color:var(--sub);font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px}
+.look button.on,.views button.on{background:#2a2c31;color:var(--txt)}
+.phase{left:14px;bottom:62px}
+.phase .pl{font-size:22px;font-weight:900;font-style:italic;transition:color .2s}
+.phase .pt{font-size:12px;color:var(--sub);margin-top:2px}
+.bar{left:12px;right:12px;bottom:12px;pointer-events:auto;display:flex;gap:8px;align-items:center}
+.views{display:flex;background:rgba(11,11,12,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:3px;flex:1;justify-content:space-between}
+.rb{width:40px;height:40px;border-radius:50%;border:0;background:var(--acc);color:#111;font-weight:900;display:grid;place-items:center;flex:none}
+.sp{border:0;height:40px;padding:0 12px;border-radius:999px;background:rgba(11,11,12,.6);color:var(--txt);font-weight:800;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.callout{left:0;top:0;width:100%;height:100%}
+.callout text{font-size:12px;font-weight:800;fill:#fff;paint-order:stroke;stroke:#0b0b0c;stroke-width:4px}
+.loading{inset:0;display:grid;place-items:center;color:var(--sub);font-size:14px;text-align:center;line-height:1.7}
+.spin{width:28px;height:28px;border:3px solid #2a2c31;border-top-color:var(--acc);border-radius:50%;animation:sp 0.9s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hint{font-size:11px;color:#6d7077;text-align:center;margin:8px 0 2px}
+section{margin:14px 10px 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+section h2{font-size:12px;color:var(--sub);font-weight:800;letter-spacing:.1em;margin-bottom:10px}
+.mus{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{font-size:13px;font-weight:800;padding:6px 11px;border-radius:999px}
+.c1{background:rgba(255,106,26,.16);color:#ff8a4a;border:1px solid rgba(255,106,26,.45)}
+.c2{background:rgba(255,164,36,.08);color:#d9a352;border:1px solid rgba(255,164,36,.25)}
+.desc{font-size:14px;color:#cfd0d4;line-height:1.6}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv div{background:#0f1013;border-radius:12px;padding:10px 12px}
+.kv b{display:block;font-size:20px;font-weight:900;font-style:italic;margin-top:2px}
+.kv span{font-size:11px;color:var(--sub);font-weight:700}
+ol.steps{list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.55}
+ol.steps li:first-child{border-top:0}
+ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:#2a2c31;color:var(--acc);font-weight:900;font-size:13px;display:grid;place-items:center;margin-top:1px}
+.mis{display:flex;flex-direction:column;gap:8px}
+.mi{background:#0f1013;border-radius:12px;padding:10px 12px}
+.mi .b{font-size:14px;font-weight:800;color:#ff7a6b}
+.mi .b::before{content:"✕ ";}
+.mi .f{font-size:13px;color:#cfd0d4;margin-top:3px;line-height:1.5}
+.mi .f::before{content:"→ ";color:var(--ok);font-weight:900}
+.sets{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.set{display:flex;align-items:center;gap:8px;font-size:14px}
+.set .n{width:22px;color:var(--sub);font-weight:800}
+.set input{width:70px;background:#0f1013;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px;font-size:16px;font-weight:800;text-align:center}
+.set .u{color:var(--sub);font-size:12px}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px}
+.btn.ghost{background:#22242a;color:var(--txt)}.btn.pri{background:var(--acc);color:#111}
+.row{display:flex;gap:8px}
+.lic{font-size:10px;color:#55585e;text-align:center;margin:18px 16px 0;line-height:1.6}
+</style>
+</head>
+<body>
+<header><a href="./">‹ 戻る</a></header>
+<div class="ttl"><div class="cat" id="cat"></div><h1 id="name"></h1><div class="en" id="en"></div></div>
+
+<div class="stage" id="stage">
+  <div class="ovl loading" id="loading"><div><div class="spin"></div>3Dモデルを読み込み中…</div></div>
+  <svg class="ovl callout" id="callout"></svg>
+  <div class="ovl legend" id="legend"></div>
+  <div class="ovl look"><button data-look="clay" class="on">筋肉</button><button data-look="real">リアル</button></div>
+  <div class="ovl phase"><div class="pl" id="pl"></div><div class="pt" id="pt"></div></div>
+  <div class="ovl bar">
+    <button class="rb" id="play" aria-label="再生/一時停止">❚❚</button>
+    <div class="views">
+      <button data-view="diag" class="on">斜め</button><button data-view="front">正面</button><button data-view="side">横</button><button data-view="back">背面</button><button data-view="top">上</button>
+    </div>
+    <button class="sp" id="speed">1×</button>
+  </div>
+</div>
+<p class="hint">ドラッグで回転・ピンチで拡大</p>
+
+<section><h2>効く筋肉</h2><div class="mus" id="mus"></div><p class="desc" id="target"></p></section>
+<section><h2>前回の記録</h2><div class="kv" id="last"></div></section>
+<section><h2>フォーム</h2><ol class="steps" id="steps"></ol></section>
+<section><h2>よくあるミス</h2><div class="mis" id="mis"></div></section>
+<section><h2>今日のセット</h2><div class="sets" id="sets"></div>
+  <div class="row"><button class="btn ghost" id="addSet">＋ セット追加</button><button class="btn pri" id="saveSets" style="flex:1">記録する</button></div>
+</section>
+<p class="lic">3D人体モデル: Quaternius “Universal Base Characters” (CC0 1.0)</p>
+
+<script type="module">
+import { ExerciseViewer, MUSCLES } from './viewer3d.js';
+import { EXERCISES } from './exercises.js';
+
+const id = new URLSearchParams(location.search).get('ex') || 'side_raise';
+const ex = EXERCISES[id] || EXERCISES.side_raise;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ── テキスト部分
+document.title = ex.name + ' | Fight Prep';
+$('#cat').textContent = ex.category + ' ・ ' + ex.equip + ' ・ ' + ex.priority;
+$('#name').textContent = ex.name; $('#en').textContent = ex.en;
+$('#legend').innerHTML = `<div class="lg"><span class="dot d1"></span>主に効く</div><div class="lg"><span class="dot d2"></span>補助</div>`;
+$('#mus').innerHTML = ex.primary.map(k => `<span class="chip c1">${esc(MUSCLES[k].name)}</span>`).join('') + ex.secondary.map(k => `<span class="chip c2">${esc(MUSCLES[k].name)}</span>`).join('');
+$('#target').textContent = ex.target + '。テンポ：' + ex.tempoText;
+$('#steps').innerHTML = ex.steps.map(s => `<li>${esc(s)}</li>`).join('');
+$('#mis').innerHTML = ex.mistakes.map(m => `<div class="mi"><div class="b">${esc(m.bad)}</div><div class="f">${esc(m.fix)}</div></div>`).join('');
+
+// ── 記録（端末内に保存）
+const KEY = 'fightprep.strength.v1';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || { logs: [] }; } catch { return { logs: [] }; } };
+const save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} };
+function lastLog() { const l = load().logs.filter(x => x.ex === ex.id); return l[l.length - 1]; }
+function renderLast() {
+  const l = lastLog();
+  if (l) {
+    const top = Math.max(...l.sets.map(s => s.kg));
+    $('#last').innerHTML = `<div><span>日付</span><b>${new Date(l.date).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</b></div><div><span>内容</span><b>${top}kg × ${l.sets.map(s => s.reps).join('/')}</b></div>`;
+  } else {
+    $('#last').innerHTML = `<div><span>これまで（申告）</span><b>${esc(ex.last.text)}</b></div><div><span>テンポ</span><b style="font-size:15px">${esc(ex.tempoText)}</b></div>`;
+  }
+}
+let sets = [];
+function initSets() { const l = lastLog(); const kg = l ? l.sets[0].kg : ex.last.kg; const reps = l ? l.sets[0].reps : ex.last.reps; const n = l ? l.sets.length : ex.last.sets; sets = Array.from({ length: n }, () => ({ kg, reps })); renderSets(); }
+function renderSets() {
+  $('#sets').innerHTML = sets.map((s, i) => `<div class="set"><span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${s.kg}"><span class="u">kg</span><input inputmode="numeric" data-i="${i}" data-k="reps" value="${s.reps}"><span class="u">回</span></div>`).join('');
+}
+$('#sets').addEventListener('input', e => { const t = e.target; if (t.dataset.i != null) sets[t.dataset.i][t.dataset.k] = parseFloat(t.value) || 0; });
+$('#addSet').onclick = () => { const l = sets[sets.length - 1] || { kg: ex.last.kg, reps: ex.last.reps }; sets.push({ ...l }); renderSets(); };
+$('#saveSets').onclick = () => { const d = load(); d.logs.push({ ex: ex.id, date: Date.now(), sets: sets.filter(s => s.reps > 0) }); save(d); renderLast(); $('#saveSets').textContent = '記録した ✓'; setTimeout(() => $('#saveSets').textContent = '記録する', 1500); };
+renderLast(); initSets();
+
+// ── 3D
+const stage = $('#stage');
+const svg = $('#callout');
+const PH_COLOR = { up: '#ff6a1a', top: '#ff6a1a', down: '#ffa424', bottom: '#9a9ca3' };
+let lastKey = '';
+const label = MUSCLES[ex.primary[0]].name;
+function onPhase(ph, v) {
+  if (ph.key !== lastKey) { lastKey = ph.key; $('#pl').textContent = ph.label; $('#pl').style.color = PH_COLOR[ph.key]; }
+  $('#pt').textContent = ex.tempoText;
+  const a = v.anchorScreen();
+  if (a) {
+    const W = stage.clientWidth;
+    const lx = Math.min(W - 16, Math.max(a.x + 40, W * 0.62)), ly = Math.max(70, a.y - 70);
+    svg.innerHTML = `<circle cx="${a.x}" cy="${a.y}" r="4" fill="#fff"/><circle cx="${a.x}" cy="${a.y}" r="9" fill="none" stroke="#ff6a1a" stroke-width="1.5" opacity=".8"/>
+      <polyline points="${a.x},${a.y} ${a.x + 18},${ly} ${lx},${ly}" fill="none" stroke="#fff" stroke-width="1" opacity=".75"/>
+      <text x="${lx}" y="${ly - 7}" text-anchor="end">${label}</text>`;
+  } else svg.innerHTML = '';
+}
+
+let viewer;
+try {
+  viewer = new ExerciseViewer(stage, { onPhase });
+  await viewer.load();
+  viewer.setExercise(ex);
+  $('#loading').remove();
+  window.__viewer = viewer;
+} catch (e) {
+  console.error(e);
+  $('#loading').innerHTML = '<div>3Dを表示できませんでした。<br>電波の良い場所で開き直してください。<br><small style="color:#55585e">' + esc(e.message || e) + '</small></div>';
+}
+
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b)); viewer && viewer.setView(b.dataset.view);
+});
+document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-look]').forEach(x => x.classList.toggle('on', x === b)); viewer && viewer.setLook(b.dataset.look);
+});
+$('#play').onclick = () => { if (!viewer) return; viewer.playing = !viewer.playing; $('#play').textContent = viewer.playing ? '❚❚' : '▶'; };
+$('#speed').onclick = () => { if (!viewer) return; viewer.speed = viewer.speed === 1 ? 0.5 : 1; $('#speed').textContent = (viewer.speed === 1 ? '1' : '0.5') + '×'; };
+</script>
+</body>
+</html>
