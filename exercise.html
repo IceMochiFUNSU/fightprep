@@ -103,6 +103,38 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
 .ti .m{font-size:12px;color:var(--sub);margin-top:3px;font-variant-numeric:tabular-nums}
 .go3d{flex:none;text-decoration:none;color:var(--txt);background:#22242a;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:800;text-align:center;line-height:1.2}
 .go3d small{display:block;color:var(--sub);font-weight:700;font-size:10px}
+.tr{cursor:pointer}
+.tr.rec{border-color:rgba(54,208,122,.25)}
+.tr.rec .ck{background:#1f3a2a;border-color:#1f3a2a;color:#36d07a}
+.tr.open{border-bottom-left-radius:6px;border-bottom-right-radius:6px;margin-bottom:0}
+.badge{display:inline-block;font-size:10px;font-weight:800;color:#36d07a;background:rgba(54,208,122,.14);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+.ti .m b{color:var(--txt);font-weight:800}
+.ti .m .pen{color:var(--acc);font-weight:800;margin-left:6px}
+.edp{background:#0f1013;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;padding:8px 10px 10px;margin:0 0 8px}
+.er{display:flex;align-items:center;gap:6px;padding:5px 0}
+.er .no{width:20px;color:var(--sub);font-weight:800;font-size:13px}
+.stp{display:flex;align-items:center;background:#1b1c20;border-radius:10px}
+.stp button{width:36px;height:36px;border:0;background:none;color:var(--txt);font-size:20px;font-weight:800}
+.stp b{min-width:52px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.er .del{margin-left:auto;border:0;background:none;color:#6d7077;font-size:18px;width:32px;height:36px}
+.eda{display:flex;gap:8px;margin-top:6px}
+.eda button{flex:1;border:0;border-radius:10px;padding:9px;background:#22242a;color:var(--txt);font-weight:800;font-size:13px}
+.oldd{margin:0 6px 12px;padding:12px;border-radius:14px;background:rgba(255,164,36,.12);color:#ffcf8a;font-size:13px;font-weight:700;line-height:1.5}
+.oldd .eda button{background:#2a2217;color:#ffcf8a}
+.savebar{position:sticky;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);margin-top:6px}
+.embed .savebar{padding-bottom:12px}
+.savebar button{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:900;background:var(--acc);color:#0b0b0c}
+.savebar button:disabled{background:#22242a;color:#6d7077}
+.rpem{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;z-index:20}
+.rpem[hidden]{display:none}
+.rpebox{width:100%;background:#151619;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.rpebox h3{margin:0 0 4px;font-size:18px}.rpebox p{margin:0 0 12px;color:var(--sub);font-size:12px}
+.rpeg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.rpeg button{border:0;border-radius:12px;padding:12px 0;background:#22242a;color:var(--txt);font-size:17px;font-weight:900}
+.rpeg button.on{background:var(--acc);color:#0b0b0c}
+.rpea{display:flex;gap:10px;margin-top:14px}
+.rpea button{flex:1;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:900;background:var(--acc);color:#0b0b0c}
+.rpea button.sub{background:#22242a;color:var(--txt)}
 .fin{margin:12px 6px 0;padding:14px;border-radius:14px;background:rgba(54,208,122,.14);color:#9ff0b4;font-weight:800;text-align:center;font-size:15px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f2f2f3;color:#111;font-weight:800;font-size:14px;padding:10px 16px;border-radius:12px;z-index:9;max-width:88vw;text-align:center}
 .gh{grid-column:1/-1;font-size:12px;color:var(--sub);font-weight:800;letter-spacing:.1em;margin:12px 4px 0}
@@ -119,9 +151,17 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
 <div class="ttl"><div class="cat">TODAY'S STRENGTH</div><h1>今日の筋トレ</h1><div class="en" id="tdDate"></div></div>
 <div class="today">
   <div class="prog"><div class="pb"><i id="tdBar"></i></div><b id="tdCnt"></b></div>
+  <div id="tdOld"></div>
   <div id="tdList"></div>
-  <p class="hint" style="text-align:left;margin:6px 6px 0;line-height:1.6">○ をタップすると、前回と同じ重さ・回数で「やった」と記録されます（もう一度タップで取り消し）。重さや回数を変えたいときは「3D」から種目を開いて「今日のセット」で直してください。</p>
+  <p class="hint" style="text-align:left;margin:6px 6px 0;line-height:1.6">① やった種目の ○ をタップ（もう一度で外す）。② 重さ・回数は種目名のあたりをタップすると、その場で ＋− で直せます。③ 終わったら一番下の「今日の筋トレを記録する」で確定。確定するまでは下書きとして保存されます。</p>
 </div>
+<div class="savebar"><button id="tdSave" disabled>今日の筋トレを記録する</button></div>
+<div class="rpem" id="rpeM" hidden><div class="rpebox">
+  <h3>おつかれ！ きつさは？</h3>
+  <p>RPE（主観的なきつさ）1＝楽 … 10＝限界</p>
+  <div class="rpeg" id="rpeG"></div>
+  <div class="rpea"><button id="rpeCancel" class="sub">戻る</button><button id="rpeOk">記録する</button></div>
+</div></div>
 </main>
 <div class="toast" id="toast" hidden></div>
 <main id="detail">
@@ -173,6 +213,11 @@ const isToday = (t) => dk(t) === dk(Date.now());
 const lastOf = (exId, notToday) => { const l = load().logs.filter(x => x.ex === exId && !(notToday && isToday(x.date))); return l[l.length - 1]; };
 const fmtSets = (sets) => { const kg = Math.max(...sets.map(s => s.kg)); return (kg > 0 ? kg + 'kg' : '自重') + ' × ' + sets.map(s => s.reps).join('/'); };
 let toastT = null;
+// 下書き（✓を付けた種目と、その日の重さ・回数）。「記録する」で logs に確定する
+const DKEY = 'fightprep.strength.draft.v1';
+const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DKEY)); if (d && d.items) return d; } catch {} return { day: dk(Date.now()), items: {} }; };
+const saveDraft = (d) => { try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch {} };
+const defaultSets = (k) => { const e = EXERCISES[k], prev = lastOf(k, true); return prev ? prev.sets.map(s => ({ ...s })) : Array.from({ length: e.last.sets || 3 }, () => ({ kg: e.last.kg || 0, reps: e.last.reps || 10 })); };
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); };
 
 // ── 今日の筋トレ（?today=1）
@@ -180,42 +225,115 @@ if (QS.get('today')) {
   $('#detail').remove(); $('#today').hidden = false;
   if (EMBED) $('#back').style.visibility = 'hidden';
   document.title = '今日の筋トレ | Fight Prep';
-  const now = new Date();
+  const now = new Date(), TODAY = dk(Date.now());
   $('#tdDate').textContent = `${now.getMonth() + 1}/${now.getDate()}（${'日月火水木金土'[now.getDay()]}）・全${ORDER.length}種目`;
   const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
   const rest = ORDER.filter(k => !fight.includes(k));
+  let draft = loadDraft(), openEx = null, rpe = null;
+
+  // 前の日の下書きが残っていたら、その日の分として記録するか捨てるかを選ぶ
+  const renderOld = () => {
+    const ks = draft.day !== TODAY ? Object.keys(draft.items).filter(k => draft.items[k].done) : [];
+    if (draft.day !== TODAY && !ks.length) { draft = { day: TODAY, items: {} }; saveDraft(draft); }
+    if (!ks.length) { $('#tdOld').innerHTML = ''; return; }
+    const [y, m, d] = draft.day.split('-').map(Number);
+    $('#tdOld').innerHTML = `<div class="oldd">${m}/${d} の下書き（${ks.length}種目）がまだ記録されていません。<div class="eda"><button data-old="rec">${m}/${d} の分として記録</button><button data-old="drop">捨てる</button></div></div>`;
+  };
+  const isOld = () => draft.day !== TODAY;
+  const todayLog = (k) => load().logs.filter(x => x.ex === k && isToday(x.date)).pop();
+  const setsOf = (k) => (!isOld() && draft.items[k]) ? draft.items[k].sets : (todayLog(k) ? todayLog(k).sets : defaultSets(k));
+  const fmtKg = (kg) => kg > 0 ? kg + 'kg' : '自重';
+  const summary = (sets) => { const same = sets.every(z => z.kg === sets[0].kg); return same ? `<b>${fmtKg(sets[0].kg)}</b> × ${sets.map(z => z.reps).join('/')}回` : sets.map(z => `${fmtKg(z.kg)}×${z.reps}`).join(' / '); };
+  const ensure = (k) => { if (isOld()) return null; if (!draft.items[k]) draft.items[k] = { sets: setsOf(k).map(z => ({ ...z })), done: !!todayLog(k) }; return draft.items[k]; };
+
   const row = (k) => {
-    const e = EXERCISES[k];
-    const todayLog = load().logs.filter(x => x.ex === k && isToday(x.date)).pop();
-    const prev = lastOf(k, true);
-    const meta = todayLog ? '今日 ' + fmtSets(todayLog.sets) : prev ? '前回 ' + fmtSets(prev.sets) : esc(e.last.text.replace(/^目安：/, '目安 '));
-    return `<div class="tr ${todayLog ? 'done' : ''}" data-ex="${k}"><button class="ck" aria-label="やった">✓</button>
-      <div class="ti"><div class="n">${esc(e.name)}</div><div class="m">${meta}</div></div>
+    const e = EXERCISES[k], it = isOld() ? null : draft.items[k], rec = todayLog(k);
+    const checked = it && it.done, cls = checked ? 'done' : (rec ? 'rec' : '');
+    const sets = setsOf(k);
+    let html = `<div class="tr ${cls} ${openEx === k ? 'open' : ''}" data-ex="${k}"><button class="ck" aria-label="やった">✓</button>
+      <div class="ti"><div class="n">${esc(e.name)}${rec ? '<span class="badge">記録済み</span>' : ''}</div><div class="m">${summary(sets)}<span class="pen">${openEx === k ? '閉じる' : '✎'}</span></div></div>
       <a class="go3d" href="exercise.html?ex=${k}&from=today">3D<small>フォーム</small></a></div>`;
+    if (openEx === k) {
+      html += `<div class="edp" data-ex="${k}">` + sets.map((z, i) => `<div class="er"><span class="no">${i + 1}</span>
+        <div class="stp"><button data-a="kg" data-i="${i}" data-d="-1">−</button><b>${fmtKg(z.kg)}</b><button data-a="kg" data-i="${i}" data-d="1">＋</button></div>
+        <div class="stp"><button data-a="reps" data-i="${i}" data-d="-1">−</button><b>${z.reps}回</b><button data-a="reps" data-i="${i}" data-d="1">＋</button></div>
+        ${sets.length > 1 ? `<button class="del" data-a="del" data-i="${i}" aria-label="このセットを消す">×</button>` : ''}</div>`).join('')
+        + `<div class="eda"><button data-a="add">＋ セットを追加</button><button data-a="allkg">全セットを1セット目の重さに</button></div></div>`;
+    }
+    return html;
   };
   const render = () => {
-    const done = new Set(load().logs.filter(x => isToday(x.date)).map(x => x.ex));
-    const n = ORDER.filter(k => done.has(k)).length;
+    renderOld();
+    const cur = isOld() ? {} : draft.items;
+    const done = new Set(ORDER.filter(k => (cur[k] && cur[k].done) || todayLog(k)));
+    const n = done.size, pend = ORDER.filter(k => cur[k] && cur[k].done).length;
     $('#tdCnt').textContent = `${n} / ${ORDER.length}`;
     $('#tdBar').style.width = (n / ORDER.length * 100) + '%';
     $('#tdList').innerHTML = `<div class="tg">試合直結（脚・体幹）</div>` + fight.map(row).join('')
       + `<div class="tg">補強・見た目枠</div>` + rest.map(row).join('')
-      + (n === ORDER.length ? '<div class="fin">全種目おわり！ おつかれさま 💪</div>' : '');
+      + (n === ORDER.length && !pend ? '<div class="fin">全種目おわり！ おつかれさま 💪</div>' : '');
+    const b = $('#tdSave');
+    b.disabled = !pend || isOld();
+    b.textContent = isOld() ? '先に上の下書きを片付けてください' : pend ? `今日の筋トレを記録する（${pend}種目）` : (n ? '記録済み ✓（追加するときは ○ をタップ）' : 'やった種目の ○ をタップ');
   };
-  $('#tdList').addEventListener('click', e => {
-    const b = e.target.closest('.ck'); if (!b) return;
-    const k = b.closest('.tr').dataset.ex, ex2 = EXERCISES[k];
-    const d = load();
-    const has = d.logs.some(x => x.ex === k && isToday(x.date));
-    if (has) { d.logs = d.logs.filter(x => !(x.ex === k && isToday(x.date))); save(d); toast(ex2.name + ' を取り消しました'); }
-    else {
-      const prev = lastOf(k, true);
-      const sets = prev ? prev.sets.map(s => ({ ...s })) : Array.from({ length: ex2.last.sets || 3 }, () => ({ kg: ex2.last.kg || 0, reps: ex2.last.reps || 10 }));
-      d.logs.push({ ex: k, date: Date.now(), sets }); save(d);
-      toast(ex2.name + '：' + fmtSets(sets) + ' で記録');
-    }
-    render();
+  const commit = (items, day, when) => {
+    const d = load(); d.days = d.days || {};
+    const ks = Object.keys(items).filter(k => items[k].done);
+    ks.forEach(k => { d.logs = d.logs.filter(x => !(x.ex === k && dk(x.date) === day)); d.logs.push({ ex: k, date: when, sets: items[k].sets.filter(z => z.reps > 0) }); });
+    if (rpe) d.days[day] = Object.assign(d.days[day] || {}, { rpe });
+    d.logs.sort((x, y) => x.date - y.date);
+    save(d); return ks.length;
+  };
+
+  $('#tdOld').addEventListener('click', e => {
+    const b = e.target.closest('[data-old]'); if (!b) return;
+    if (b.dataset.old === 'rec') { const [y, m, dd] = draft.day.split('-').map(Number); rpe = null; const n = commit(draft.items, draft.day, new Date(y, m - 1, dd, 12).getTime()); toast(`${m}/${dd} の分として ${n}種目を記録しました`); }
+    else { if (!confirm('前の日の下書きを捨てますか？（元に戻せません）')) return; toast('下書きを捨てました'); }
+    draft = { day: TODAY, items: {} }; saveDraft(draft); render();
   });
+  $('#tdList').addEventListener('click', e => {
+    if (e.target.closest('.go3d')) return;
+    const ed = e.target.closest('.edp [data-a]');
+    if (ed) {
+      const k = ed.closest('.edp').dataset.ex, it = ensure(k); if (!it) return;
+      const i = +ed.dataset.i, a = ed.dataset.a;
+      if (a === 'kg') it.sets[i].kg = Math.max(0, Math.round((it.sets[i].kg + +ed.dataset.d) * 10) / 10);
+      if (a === 'reps') it.sets[i].reps = Math.max(1, it.sets[i].reps + +ed.dataset.d);
+      if (a === 'del') it.sets.splice(i, 1);
+      if (a === 'add') it.sets.push({ ...it.sets[it.sets.length - 1] });
+      if (a === 'allkg') it.sets.forEach(z => z.kg = it.sets[0].kg);
+      if (todayLog(k)) it.done = true;   // 記録済みの種目を直したら、記録し直す対象にする
+      saveDraft(draft); render(); return;
+    }
+    const tr = e.target.closest('.tr'); if (!tr) return;
+    const k = tr.dataset.ex, ex2 = EXERCISES[k];
+    if (isOld()) { toast('先に上の下書きを「記録」か「捨てる」で片付けてください'); return; }
+    if (e.target.closest('.ck')) {
+      const it = draft.items[k];
+      if (!it && todayLog(k)) {
+        if (!confirm(ex2.name + ' の今日の記録を取り消しますか？')) return;
+        const d = load(); d.logs = d.logs.filter(x => !(x.ex === k && isToday(x.date))); save(d); toast('記録を取り消しました');
+      } else {
+        const t = ensure(k); t.done = !t.done;
+        if (!t.done && todayLog(k)) delete draft.items[k];
+        saveDraft(draft);
+      }
+      render(); return;
+    }
+    openEx = openEx === k ? null : k; render();
+  });
+  const G = $('#rpeG');
+  G.innerHTML = Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}">${i + 1}</button>`).join('');
+  G.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rpe = +b.dataset.r; G.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#tdSave').onclick = () => { rpe = null; G.querySelectorAll('button').forEach(x => x.classList.remove('on')); $('#rpeM').hidden = false; };
+  $('#rpeCancel').onclick = () => { $('#rpeM').hidden = true; };
+  $('#rpeOk').onclick = () => {
+    $('#rpeM').hidden = true;
+    const n = commit(draft.items, TODAY, Date.now());
+    draft = { day: TODAY, items: {} }; saveDraft(draft); openEx = null; render();
+    toast(`${n}種目を記録しました 💪`);
+    if (EMBED) setTimeout(() => { try { parent.showView('history'); } catch {} }, 900);
+  };
   render();
   throw new Error('today-mode');
 }
@@ -264,13 +382,19 @@ function renderLast() {
   }
 }
 let sets = [];
-function initSets() { const l = lastLog(); const kg = l ? l.sets[0].kg : ex.last.kg; const reps = l ? l.sets[0].reps : ex.last.reps; const n = l ? l.sets.length : ex.last.sets; sets = Array.from({ length: n }, () => ({ kg, reps })); renderSets(); }
+function initSets() { const dr = loadDraft(); if (dr.day === dk(Date.now()) && dr.items[ex.id]) { sets = dr.items[ex.id].sets.map(z => ({ ...z })); renderSets(); return; } const l = lastLog(); const kg = l ? l.sets[0].kg : ex.last.kg; const reps = l ? l.sets[0].reps : ex.last.reps; const n = l ? l.sets.length : ex.last.sets; sets = Array.from({ length: n }, () => ({ kg, reps })); renderSets(); }
 function renderSets() {
   $('#sets').innerHTML = sets.map((s, i) => `<div class="set"><span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${s.kg}"><span class="u">kg</span><input inputmode="numeric" data-i="${i}" data-k="reps" value="${s.reps}"><span class="u">回</span></div>`).join('');
 }
 $('#sets').addEventListener('input', e => { const t = e.target; if (t.dataset.i != null) sets[t.dataset.i][t.dataset.k] = parseFloat(t.value) || 0; });
 $('#addSet').onclick = () => { const l = sets[sets.length - 1] || { kg: ex.last.kg, reps: ex.last.reps }; sets.push({ ...l }); renderSets(); };
-$('#saveSets').onclick = () => { const d = load(); d.logs = d.logs.filter(x => !(x.ex === ex.id && isToday(x.date))); d.logs.push({ ex: ex.id, date: Date.now(), sets: sets.filter(s => s.reps > 0) }); save(d); renderLast(); $('#saveSets').textContent = '記録した ✓'; setTimeout(() => $('#saveSets').textContent = '記録する', 1500); if (FROM_TODAY) setTimeout(() => location.href = 'exercise.html?today=1', 700); };
+$('#saveSets').textContent = '今日のリストに入れる（✓）';
+$('#saveSets').onclick = () => {
+  let dr = loadDraft(); if (dr.day !== dk(Date.now())) { if (Object.values(dr.items).some(v => v.done)) { toast('前の日の下書きが残っています。先に「今日の筋トレ」で片付けてください'); return; } dr = { day: dk(Date.now()), items: {} }; }
+  dr.items[ex.id] = { sets: sets.filter(z => z.reps > 0).map(z => ({ ...z })), done: true }; saveDraft(dr);
+  $('#saveSets').textContent = '入れた ✓'; toast('今日のリストに入れました。最後に「今日の筋トレを記録する」で確定');
+  setTimeout(() => location.href = 'exercise.html?today=1', 900);
+};
 renderLast(); initSets();
 
 // ── 3D

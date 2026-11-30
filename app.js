@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.8.0（試作）';
+const APP_VERSION = '0.8.1（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -730,7 +730,8 @@ function renderHistory() {
     if (x.gym) return `<div class="card nolink"><div class="t"><span>${dOnly(x.t)}</span><span><span class="tag gym">ジム</span></span></div><div class="m">キックジム</div></div>`;
     if (x.str) {
       const sets = x.str.map(l => { const kg = Math.max(0, ...l.sets.map(z => z.kg || 0)); return `${EX_NAME[l.ex] || l.ex} ${kg ? kg + 'kg' : '自重'}×${l.sets.map(z => z.reps).join('/')}`; });
-      return `<div class="card nolink"><div class="t"><span>${dOnly(x.t)}</span><span><span class="tag str">筋トレ</span></span></div><div class="m">${x.str.length} / 16 種目</div><div class="s">${esc(sets.join('　'))}</div></div>`;
+      const td = new Date(x.t), rp = (strengthDays()[`${td.getFullYear()}-${td.getMonth() + 1}-${td.getDate()}`] || {}).rpe;  // exercise.html の日付キー（0埋めなし）
+      return `<div class="card nolink"><div class="t"><span>${dOnly(x.t)}</span><span><span class="tag str">筋トレ</span></span></div><div class="m">${x.str.length} / 16 種目${rp ? `　<small style="color:var(--muted);font-size:13px">きつさ ${rp}</small>` : ''}</div><div class="s">${esc(sets.join('　'))}</div></div>`;
     }
     const s = x.s, sm = sessionSummary(s);
     return `<button class="card" data-id="${esc(s.id)}">
@@ -832,7 +833,7 @@ function hideLock() { $('#lockOverlay').classList.add('hidden'); }
 
 /* ---------- バックアップ ---------- */
 async function exportData() {
-  const json = JSON.stringify(Object.assign({}, store.data, { strength: { logs: strengthLogs() } }));
+  const json = JSON.stringify(Object.assign({}, store.data, { strength: { logs: strengthLogs(), days: strengthDays() } }));
   const d = new Date();
   const name = `fightprep-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   const file = new File([json], name, { type: 'application/json' });
@@ -861,7 +862,8 @@ function importData(file) {
     if (d.strength && Array.isArray(d.strength.logs)) {
       const cur = strengthLogs(), have = new Set(cur.map(l => l.ex + '@' + l.date));
       const merged = cur.concat(d.strength.logs.filter(l => l && l.ex && !have.has(l.ex + '@' + l.date))).sort((a, b) => a.date - b.date);
-      try { localStorage.setItem(STRENGTH_KEY, JSON.stringify({ logs: merged })); } catch (e) {}
+      const days = Object.assign({}, d.strength.days || {}, strengthDays());
+      try { localStorage.setItem(STRENGTH_KEY, JSON.stringify({ logs: merged, days })); } catch (e) {}
     }
     const c = store.data.course;
     if (!c.start && !c.goal && d.course) store.data.course = Object.assign({ radius: 20 }, d.course);
@@ -897,6 +899,9 @@ const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 function planFor(dow) { const p = store.data.settings.plan; return (p && KIND[p[dow]]) ? p[dow] : DEFAULT_PLAN[dow]; }
+function strengthDays() { try { return (JSON.parse(localStorage.getItem(STRENGTH_KEY)) || {}).days || {}; } catch (e) { return {}; } }
+// 筋トレの下書き（✓を付けたが「記録する」を押していない種目）
+function strengthDraft() { try { const d = JSON.parse(localStorage.getItem('fightprep.strength.draft.v1')); const n = d && d.items ? Object.values(d.items).filter(v => v.done).length : 0; return n ? { n, day: d.day } : null; } catch (e) { return null; } }
 function strengthLogs() { try { return (JSON.parse(localStorage.getItem(STRENGTH_KEY)) || { logs: [] }).logs || []; } catch (e) { return []; } }
 
 // 日付ごとの実績：run（実走のみ。デモは除く）・strength・gym
@@ -961,6 +966,8 @@ function renderHome() {
       <button class="wide hm-go" data-view="strength">${tdN ? '続きをやる' : '今日の筋トレを始める（16種目）'}</button>
     </div>`;
   }
+  const sd = strengthDraft();
+  if (sd) html += `<button class="banner hm-go" data-view="strength" style="width:100%;border:0;text-align:left;font-weight:800">筋トレの未記録が ${sd.n} 種目あります → 「筋トレ」の一番下で記録</button>`;
   if (days > 0 && days <= 7) html += `<p class="banner">試合週。量は落として、疲れを抜く方向で（目安）。</p>`;
   $('#hmTodayList').innerHTML = html;
 
@@ -1289,7 +1296,7 @@ function showView(v) {
   if (v === 'strength') {
     // 初回に読み込む。表示中にもう一度タブを押したら「今日の筋トレ」へ戻す
     const f = $('#stFrame');
-    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.8.0');
+    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.8.1');
   }
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
