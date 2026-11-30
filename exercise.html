@@ -218,7 +218,7 @@ const mname = (k) => { const [b, side] = k.split('@'); return MUSCLES[b].name + 
 if (!ex) {
   $('#detail').remove(); $('#today').remove(); $('#list').hidden = false; $('#toList').textContent = '今日の筋トレ ›'; $('#toList').href = 'exercise.html?today=1';
   document.title = '筋トレ図鑑 | Fight Prep';
-  const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
+  const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}&from=list"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
   const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
   const look = ORDER.filter(k => !fight.includes(k));
   $('#grid').innerHTML = `<div class="gh">試合直結（脚・体幹）</div>` + fight.map(k => card(EXERCISES[k])).join('')
@@ -228,7 +228,10 @@ if (!ex) {
 }
 
 $('#today').remove();
+// 戻る：来た画面へ（今日の筋トレ／図鑑／それ以外は直前のページ）
 if (FROM_TODAY) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; }
+else if (QS.get('from') === 'list') { $('#back').href = 'exercise.html'; $('#back').textContent = '‹ 筋トレ図鑑'; $('#toList').remove(); }
+else if (history.length > 1 && document.referrer.startsWith(location.origin)) { $('#back').onclick = (e) => { e.preventDefault(); history.back(); }; }
 // ── テキスト部分
 document.title = ex.name + ' | Fight Prep';
 $('#cat').textContent = ex.category + ' ・ ' + ex.equip + ' ・ ' + ex.priority;

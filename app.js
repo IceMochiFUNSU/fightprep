@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.7.0（試作）';
+const APP_VERSION = '0.7.1（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -937,10 +937,11 @@ function renderHome() {
   </div>`;
   if (today.getDay() === 0 || today.getDay() === 6) {
     const ws = weekendStrength(done, today);
+    const tdN = new Set(strengthLogs().filter(l => dayKey(new Date(l.date)) === dk).map(l => l.ex)).size;
     html += `<div class="hm-task ${ws ? 'done' : ''}">
       <div class="hm-tt"><span class="hm-k k-str">筋</span><b>筋トレ（土日どちらか）</b>${ws ? `<span class="ok">✓ ${DOW[ws.getDay()]}曜に実施</span>` : ''}</div>
-      <p>${ws ? '今週末の分は記録済み。' : (today.getDay() === 6 ? '今日か明日のどちらかで1回。図鑑から種目を開いて記録すると ✓ が付く。' : '昨日やってなければ今日。図鑑から種目を開いて記録すると ✓ が付く。')}</p>
-      <a class="wide" href="exercise.html">筋トレ図鑑を開く</a>
+      <p>${tdN ? `今日 ${tdN} / 16 種目おわり。` : ws ? '今週末の分は記録済み。' : (today.getDay() === 6 ? '今日か明日のどちらかで1回。16種目を順番にやって、終わったらタップ。' : '昨日やってなければ今日。16種目を順番にやって、終わったらタップ。')}</p>
+      <a class="wide hm-go" href="exercise.html?today=1">${tdN ? '続きをやる' : '今日の筋トレを始める（16種目）'}</a>
     </div>`;
   }
   if (days > 0 && days <= 7) html += `<p class="banner">試合週。量は落として、疲れを抜く方向で（目安）。</p>`;
