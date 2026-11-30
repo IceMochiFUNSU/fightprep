@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.9.2（試作）';
+const APP_VERSION = '0.9.3（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -1285,7 +1285,7 @@ function showView(v) {
   if (v === 'strength') {
     // 初回に読み込む。表示中にもう一度タブを押したら「今日の筋トレ」へ戻す
     const f = $('#stFrame');
-    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.9.2');
+    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.9.3');
   }
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);

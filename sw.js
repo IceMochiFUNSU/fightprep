@@ -1,6 +1,6 @@
 // Fight Prep service worker
 // アプリ本体は「ネット優先」：更新をすぐ反映し、電波がない時だけ保存版を使う
-const CACHE = 'fightprep-0.9.2';
+const CACHE = 'fightprep-0.9.3';
 const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './exercise.html',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 

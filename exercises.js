@@ -63,9 +63,9 @@ function holdBall(rig, B, left, f, reach = 0.4) {
 }
 
 export const EXERCISES = {
-  // ───────────────────────── 脚・体幹（試合直結）─────────────────────────
+  // ───────────────────────── 脚・体幹─────────────────────────
   rdl: {
-    id: 'rdl', name: 'ルーマニアンデッドリフト', en: 'Dumbbell Romanian Deadlift', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（蹴りの土台）',
+    id: 'rdl', name: 'ルーマニアンデッドリフト', en: 'Dumbbell Romanian Deadlift', equip: 'ダンベル', category: '脚・お尻', priority: '蹴りの土台',
     primary: ['ham', 'glute'], secondary: ['erector', 'forearm'],
     props: [{ type: 'dumbbells' }],
     tempo: { up: 1.2, top: 0.4, down: 2.4, bottom: 0.35 },
@@ -99,7 +99,7 @@ export const EXERCISES = {
   },
 
   bulgarian: {
-    id: 'bulgarian', name: 'ブルガリアンスクワット', en: 'Bulgarian Split Squat', equip: 'ダンベル ＋ ベンチ', category: '脚・お尻', priority: '試合直結（片脚の安定）',
+    id: 'bulgarian', name: 'ブルガリアンスクワット', en: 'Bulgarian Split Squat', equip: 'ダンベル ＋ ベンチ', category: '脚・お尻', priority: '片脚の安定',
     primary: ['quad@l', 'glute@l'], secondary: ['ham@l', 'adductor@l'],
     sideNote: '（前脚）',
     props: [{ type: 'dumbbells' }, { type: 'bench', x: 0, z: -0.78, w: 0.34, l: 1.0, h: 0.46, rot: 90 }],
@@ -132,7 +132,7 @@ export const EXERCISES = {
   },
 
   jump_squat: {
-    id: 'jump_squat', name: 'ジャンプスクワット', en: 'Jump Squat', equip: '自重', category: '脚・瞬発力', priority: '試合直結（爆発力）',
+    id: 'jump_squat', name: 'ジャンプスクワット', en: 'Jump Squat', equip: '自重', category: '脚・瞬発力', priority: '爆発力',
     primary: ['quad', 'glute', 'calf'], secondary: ['ham'],
     props: [],
     tempo: { up: 0.42, top: 0.48, down: 0.6, bottom: 0.55 },
@@ -167,7 +167,7 @@ export const EXERCISES = {
         plant(rig, s, k * 0.17, -0.07, { yaw: 10, y: ANKLE_Y + heel * 0.11, dir: footPointed(k * 10, heel), pole: V(0.35 * k, 0, 1) });
       }
       // 腕振り：体の横に下ろした状態から、後ろ(-)〜前上(+)へ振る
-      const th = lerp(-50, 150, p) * DEG;
+      const th = lerp(-50, 110, p) * DEG; // 真上まで上げると肩のメッシュが潰れるため前上方で止める
       for (const [s, k] of SIDES) {
         grip(rig, s, k, 0.5);
         rig.rotW('lowerarm_' + s, AX.Y, -k * 18 * DEG);
@@ -177,7 +177,7 @@ export const EXERCISES = {
   },
 
   box_jump: {
-    id: 'box_jump', name: 'ボックスジャンプ', en: 'Box Jump (Step Down)', equip: '公園のベンチ・台（膝の高さ以下）', category: '脚・瞬発力', priority: '試合直結（爆発力）',
+    id: 'box_jump', name: 'ボックスジャンプ', en: 'Box Jump (Step Down)', equip: '公園のベンチ・台（膝の高さ以下）', category: '脚・瞬発力', priority: '爆発力',
     primary: ['quad', 'glute', 'calf'], secondary: ['ham'],
     props: [{ type: 'bench', x: 0, z: 0.64, w: 0.45, l: 1.3, h: 0.45, rot: 90 }],
     tempo: { bottom: 0.6, up: 0.55, top: 1.0, down: 1.6 },
@@ -246,7 +246,7 @@ export const EXERCISES = {
   },
 
   mb_throw: {
-    id: 'mb_throw', name: 'メディシンボール回旋投げ', en: 'Medicine Ball Rotational Throw', equip: 'メディシンボール ＋ 壁', category: '体幹・回旋', priority: '試合直結（パンチ・蹴りの回旋）',
+    id: 'mb_throw', name: 'メディシンボール回旋投げ', en: 'Medicine Ball Rotational Throw', equip: 'メディシンボール ＋ 壁', category: '体幹・回旋', priority: 'パンチ・蹴りの回旋',
     primary: ['oblique'], secondary: ['abs', 'glute', 'delt_front'],
     props: [{ type: 'mball', fly: V(0.92, 0, 0.38) }],
     tempo: { up: 0.35, top: 1.1, down: 0.8, bottom: 0.7 },
@@ -287,7 +287,7 @@ export const EXERCISES = {
   },
 
   russian_twist: {
-    id: 'russian_twist', name: 'ロシアンツイスト', en: 'Russian Twist (Medicine Ball)', equip: 'メディシンボール', category: '体幹・回旋', priority: '試合直結（回旋の持久力）',
+    id: 'russian_twist', name: 'ロシアンツイスト', en: 'Russian Twist (Medicine Ball)', equip: 'メディシンボール', category: '体幹・回旋', priority: '回旋の持久力',
     primary: ['oblique', 'abs'], secondary: ['delt_front'],
     props: [{ type: 'mball' }],
     tempo: { up: 0.85, top: 0.25, down: 0.85, bottom: 0.25 },
@@ -325,9 +325,9 @@ export const EXERCISES = {
     },
   },
 
-  // ───────────────────────── 上半身（見た目枠）─────────────────────────
+  // ───────────────────────── 上半身─────────────────────────
   side_raise: {
-    id: 'side_raise', name: 'サイドレイズ', en: 'Dumbbell Lateral Raise', equip: 'ダンベル', category: '肩', priority: '見た目枠（肩幅）',
+    id: 'side_raise', name: 'サイドレイズ', en: 'Dumbbell Lateral Raise', equip: 'ダンベル', category: '肩', priority: '肩の安定・肩幅',
     primary: ['delt_mid'], secondary: ['delt_front', 'delt_rear', 'trap_upper'],
     props: [{ type: 'dumbbells' }],
     anchorBone: 'upperarm_l',
@@ -366,7 +366,7 @@ export const EXERCISES = {
   },
   // ───────────────────────── 脚（ジム）─────────────────────────
   squat: {
-    id: 'squat', name: 'ダンベルスクワット', en: 'Dumbbell Squat', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（脚の土台）',
+    id: 'squat', name: 'ダンベルスクワット', en: 'Dumbbell Squat', equip: 'ダンベル', category: '脚・お尻', priority: '脚の土台',
     primary: ['quad', 'glute'], secondary: ['adductor', 'ham', 'erector'],
     props: [{ type: 'dumbbells' }],
     tempo: { up: 1.1, top: 0.45, down: 2.0, bottom: 0.3 },
@@ -407,7 +407,7 @@ export const EXERCISES = {
   },
 
   lunge: {
-    id: 'lunge', name: 'フロントランジ', en: 'Dumbbell Forward Lunge', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（踏み込み）',
+    id: 'lunge', name: 'フロントランジ', en: 'Dumbbell Forward Lunge', equip: 'ダンベル', category: '脚・お尻', priority: '踏み込み',
     sideNote: '（前脚）',
     primary: ['quad@l', 'glute@l'], secondary: ['ham@l', 'adductor@l'],
     props: [{ type: 'dumbbells' }],
@@ -446,7 +446,7 @@ export const EXERCISES = {
 
   // ───────────────────────── 体幹 ─────────────────────────
   crunch: {
-    id: 'crunch', name: '腹筋（クランチ）', en: 'Crunch', equip: '自重・マット', category: '体幹', priority: '補強（体幹・ボディ打たれ対策）',
+    id: 'crunch', name: '腹筋（クランチ）', en: 'Crunch', equip: '自重・マット', category: '体幹', priority: 'ボディを打たれても耐える腹',
     primary: ['abs'], secondary: ['oblique'],
     props: [],
     tempo: { up: 1.0, top: 0.6, down: 1.6, bottom: 0.4 },
@@ -457,8 +457,8 @@ export const EXERCISES = {
     target: 'お腹の前（腹直筋）。ボディへの打撃に耐える腹圧と、体幹の安定',
     steps: [
       '仰向けで膝を立て、足裏を床につける',
-      '腕は胸の前で組む（慣れたら耳の横に指先）',
-      '息を吐きながら、背中を丸めて肩甲骨が床から離れるまで起こす',
+      '腕は伸ばして、手のひらを太ももの上に置く',
+      '息を吐きながら、手を膝のほうへ滑らせて背中を丸め、肩甲骨が床から離れるまで起こす',
       'トップで1秒止める。腰は床につけたまま',
       '息を吸いながらゆっくり戻し、頭が床につく手前で次へ',
     ],
@@ -476,20 +476,20 @@ export const EXERCISES = {
       rig.rotW('spine_01', AX.X, c * 0.3 * DEG); rig.rotW('spine_02', AX.X, c * 0.35 * DEG); rig.rotW('spine_03', AX.X, c * 0.35 * DEG);
       rig.rotW('neck_01', AX.X, 12 * DEG);
       for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.15, ANKLE_Y, 0.46), V(0.15 * k, 1, 0.2), footFlat(k * 4));
-      const cq = rig.cum('spine_03');
-      const f = V(0, 0, 1).applyQuaternion(cq), up = V(0, 1, 0).applyQuaternion(cq);
+      // 腕は伸ばして、手を太ももの上から膝へ滑らせる（腕を胸の前で組むとIKが破綻するため）
+      const f = V(0, 0, 1).applyQuaternion(rig.cum('spine_03'));
       for (const [s, k] of SIDES) {
-        const o = s === 'l' ? 'r' : 'l';
-        const w = rig.wpos('upperarm_' + o).add(f.clone().multiplyScalar(s === 'l' ? 0.13 : 0.17)).add(up.clone().multiplyScalar(s === 'l' ? -0.06 : -0.1));
-        rig.armIK(s, w, up.clone().multiplyScalar(-1).add(f.clone().multiplyScalar(0.6)), f.clone().multiplyScalar(-1));
-        grip(rig, s, k, 0.3);
+        const sh = rig.wpos('upperarm_' + s), d = rig.wpos('calf_' + s).sub(sh);
+        const w = sh.clone().add(d.setLength(Math.min(0.5, d.length() - 0.05))).add(f.clone().multiplyScalar(0.03));
+        rig.armIK(s, w, V(k, 0, 0).add(f.clone().multiplyScalar(-0.5)), f.clone().multiplyScalar(-1));
+        grip(rig, s, k, 0.15);
       }
     },
   },
 
-  // ───────────────────────── 上半身（補強・見た目枠）─────────────────────────
+  // ───────────────────────── 上半身─────────────────────────
   bench_press: {
-    id: 'bench_press', name: 'ダンベルベンチプレス', en: 'Dumbbell Bench Press', equip: 'ダンベル ＋ ベンチ', category: '胸', priority: '補強（上半身）',
+    id: 'bench_press', name: 'ダンベルベンチプレス', en: 'Dumbbell Bench Press', equip: 'ダンベル ＋ ベンチ', category: '胸', priority: 'パンチを押し出す力',
     primary: ['pec'], secondary: ['delt_front', 'triceps'],
     props: [{ type: 'dumbbells' }, { type: 'bench', x: 0, z: -0.2, w: 0.3, l: 1.15, h: 0.45 }],
     tempo: { up: 1.0, top: 0.35, down: 2.0, bottom: 0.3 },
@@ -497,7 +497,7 @@ export const EXERCISES = {
     phases: { up: '胸の横からまっすぐ押し上げる', top: '肘を伸ばしきって止める', down: '胸の横へゆっくり下ろす', bottom: '胸がしっかり伸びる' },
     tempoText: '下ろし 2秒 → 一瞬止める → 押し上げ 1秒',
     last: { text: '目安：片手14kg × 8回 × 3セット', kg: 14, reps: 8, sets: 3 },
-    target: '胸（大胸筋）。押す力の土台。補強として週1回で十分',
+    target: '胸（大胸筋）。押す力の土台。週1回で十分',
     steps: [
       'ダンベルを太ももに乗せて座り、膝で押し上げながら仰向けになる',
       '肩甲骨を寄せて下げ、足裏は床にしっかりつける',
@@ -524,7 +524,7 @@ export const EXERCISES = {
   },
 
   bench_dips: {
-    id: 'bench_dips', name: 'ベンチディップス', en: 'Bench Dips', equip: 'ベンチ', category: '腕', priority: '補強（上半身）',
+    id: 'bench_dips', name: 'ベンチディップス', en: 'Bench Dips', equip: 'ベンチ', category: '腕', priority: 'パンチの伸び（腕を伸ばす力）',
     primary: ['triceps'], secondary: ['delt_front', 'pec'],
     anchorBone: 'upperarm_l',
     props: [{ type: 'bench', x: 0, z: -0.47, w: 0.32, l: 1.2, h: 0.45, rot: 90 }],
@@ -560,7 +560,7 @@ export const EXERCISES = {
   },
 
   one_arm_row: {
-    id: 'one_arm_row', name: 'ワンハンドロウ', en: 'One-Arm Dumbbell Row', equip: 'ダンベル ＋ ベンチ', category: '背中', priority: '補強（上半身・姿勢）',
+    id: 'one_arm_row', name: 'ワンハンドロウ', en: 'One-Arm Dumbbell Row', equip: 'ダンベル ＋ ベンチ', category: '背中', priority: 'パンチの引き戻し・姿勢',
     sideNote: '（引く側）',
     primary: ['lats@l', 'trap_mid@l'], secondary: ['delt_rear@l', 'biceps@l'],
     props: [{ type: 'dumbbell', hand: 'l' }, { type: 'bench', x: -0.16, z: -0.3, w: 0.32, l: 1.2, h: 0.45 }],
@@ -601,7 +601,7 @@ export const EXERCISES = {
   },
 
   arm_curl: {
-    id: 'arm_curl', name: 'アームカール', en: 'Dumbbell Curl', equip: 'ダンベル', category: '腕', priority: '見た目枠（腕）',
+    id: 'arm_curl', name: 'アームカール', en: 'Dumbbell Curl', equip: 'ダンベル', category: '腕', priority: 'クリンチ・ガードの保持',
     primary: ['biceps'], secondary: ['forearm', 'delt_front'],
     anchorBone: 'upperarm_l',
     props: [{ type: 'dumbbells' }],
@@ -634,7 +634,7 @@ export const EXERCISES = {
   },
 
   shoulder_press: {
-    id: 'shoulder_press', name: 'ショルダープレス', en: 'Dumbbell Shoulder Press', equip: 'ダンベル', category: '肩', priority: '見た目枠（肩）',
+    id: 'shoulder_press', name: 'ショルダープレス', en: 'Dumbbell Shoulder Press', equip: 'ダンベル', category: '肩', priority: 'ガードを上げ続ける肩',
     primary: ['delt_front', 'delt_mid'], secondary: ['triceps', 'trap_upper'],
     anchorBone: 'upperarm_l',
     props: [{ type: 'dumbbells' }],
@@ -668,7 +668,7 @@ export const EXERCISES = {
   },
 
   front_raise: {
-    id: 'front_raise', name: 'フロントレイズ', en: 'Dumbbell Front Raise', equip: 'ダンベル', category: '肩', priority: '見た目枠（肩）',
+    id: 'front_raise', name: 'フロントレイズ', en: 'Dumbbell Front Raise', equip: 'ダンベル', category: '肩', priority: 'ガードを上げ続ける肩',
     primary: ['delt_front'], secondary: ['delt_mid', 'pec'],
     anchorBone: 'upperarm_l',
     props: [{ type: 'dumbbells' }],
@@ -702,5 +702,12 @@ export const EXERCISES = {
 };
 
 // 図鑑の並び順と、まだ3D化していない種目
-export const ORDER = ['rdl', 'bulgarian', 'squat', 'lunge', 'jump_squat', 'box_jump', 'mb_throw', 'russian_twist', 'crunch', 'one_arm_row', 'bench_press', 'bench_dips', 'shoulder_press', 'side_raise', 'front_raise', 'arm_curl'];
+// 部位別の分け方（一覧・今日の筋トレで共通）
+export const GROUPS = [
+  { name: '下半身', ids: ['rdl', 'bulgarian', 'squat', 'lunge', 'jump_squat', 'box_jump'] },
+  { name: '体幹', ids: ['mb_throw', 'russian_twist', 'crunch'] },
+  { name: '上半身・押す', ids: ['bench_press', 'bench_dips', 'shoulder_press', 'front_raise'] },
+  { name: '上半身・引く', ids: ['one_arm_row', 'side_raise', 'arm_curl'] },
+];
+export const ORDER = GROUPS.flatMap(g => g.ids);
 export const COMING = [];
