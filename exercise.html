@@ -20,6 +20,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Helvetica Neue",sans-serif}
 body{padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+.embed body{padding:0 0 24px}
 header{display:flex;align-items:center;gap:10px;padding:10px 16px 6px}
 header a{color:var(--sub);text-decoration:none;font-size:15px}
 .ttl{padding:2px 16px 12px}
@@ -161,6 +162,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const QS = new URLSearchParams(location.search);
 const id = QS.get('ex');
 const FROM_TODAY = QS.get('from') === 'today';
+// アプリの「筋トレ」タブに埋め込まれているとき：ホームへ戻るリンクは出さない（タブバーで移動する）
+const EMBED = window.top !== window;
+if (EMBED) { document.documentElement.classList.add('embed'); }
 const KEY = 'fightprep.strength.v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || { logs: [] }; } catch { return { logs: [] }; } };
 const save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} };
@@ -174,6 +178,7 @@ const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = fals
 // ── 今日の筋トレ（?today=1）
 if (QS.get('today')) {
   $('#detail').remove(); $('#today').hidden = false;
+  if (EMBED) $('#back').style.visibility = 'hidden';
   document.title = '今日の筋トレ | Fight Prep';
   const now = new Date();
   $('#tdDate').textContent = `${now.getMonth() + 1}/${now.getDate()}（${'日月火水木金土'[now.getDay()]}）・全${ORDER.length}種目`;
@@ -221,6 +226,7 @@ const mname = (k) => { const [b, side] = k.split('@'); return MUSCLES[b].name + 
 if (!ex) {
   $('#detail').remove(); $('#today').remove(); $('#list').hidden = false; $('#toList').textContent = '今日の筋トレ ›'; $('#toList').href = 'exercise.html?today=1';
   document.title = '筋トレ図鑑 | Fight Prep';
+  if (EMBED) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; $('#toList').remove(); }
   const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}&from=list"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
   const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
   const look = ORDER.filter(k => !fight.includes(k));
@@ -234,6 +240,7 @@ $('#today').remove();
 // 戻る：来た画面へ（今日の筋トレ／図鑑／それ以外は直前のページ）
 if (FROM_TODAY) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; }
 else if (QS.get('from') === 'list') { $('#back').href = 'exercise.html'; $('#back').textContent = '‹ 筋トレ図鑑'; $('#toList').remove(); }
+else if (EMBED) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; }
 else if (history.length > 1 && document.referrer.startsWith(location.origin)) { $('#back').onclick = (e) => { e.preventDefault(); history.back(); }; }
 // ── テキスト部分
 document.title = ex.name + ' | Fight Prep';

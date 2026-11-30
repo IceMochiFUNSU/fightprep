@@ -13,14 +13,14 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.7.1">
+<link rel="stylesheet" href="style.css?v=0.8.0">
 </head>
 <body>
 <div id="app">
 
   <!-- ===== ホーム ===== -->
   <section id="view-home" class="view active">
-    <header class="topbar"><h1>ホーム</h1><span class="pill" id="hmToday"></span></header>
+    <header class="topbar"><h1>ホーム</h1><span class="pill" id="hmToday"></span><button class="iconbtn" id="btnSettings" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
     <div class="scroll">
       <div class="hm-count">
         <div class="hm-ev">XSTREAM1 ・ ルーキーズ 67.5kg ・ 1分×2R</div>
@@ -52,7 +52,7 @@
     </div>
   </section>
 
-  <!-- ===== 計測 ===== -->
+  <!-- ===== ラン ===== -->
   <section id="view-run" class="view">
     <header class="topbar">
       <div class="seg" id="modeSeg">
@@ -60,6 +60,7 @@
         <button data-mode="sim">試合模擬</button>
       </div>
       <div id="gpsPill" class="pill">GPS --</div>
+      <button class="iconbtn" id="btnCourse" aria-label="コース登録"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><small>コース</small></button>
     </header>
     <div id="demoBanner" class="banner hidden">デモ再生中（5倍速・架空のGPS）</div>
     <div id="gpsBanner" class="banner warn hidden"></div>
@@ -86,10 +87,9 @@
     </div>
   </section>
 
-  <!-- ===== 履歴 ===== -->
-  <!-- ===== タイマー ===== -->
+  <!-- ===== ジム（タイマー） ===== -->
   <section id="view-timer" class="view">
-    <header class="topbar"><h1>ジムタイマー</h1><span class="pill" id="tmPresetPill"></span></header>
+    <header class="topbar"><h1>ジム</h1><span class="pill" id="tmPresetPill"></span></header>
     <div class="scroll tm">
       <div class="seg" id="tmPresets">
         <button data-p="fight">試合 1分×2</button>
@@ -115,7 +115,8 @@
         <div class="row"><label>開始前の準備</label><div class="step" data-k="prep"><button data-d="-5">−</button><b></b><button data-d="5">＋</button></div></div>
         <div class="row"><label for="tmWarn">残り10秒の合図</label><input type="checkbox" id="tmWarn"></div>
       </div>
-      <p class="hint">開始・終了はゴング風のビープ、残り10秒で拍子木風の連打が鳴ります。音声ガイドは「コース」タブの設定に従います。画面はつけっぱなしにしてください（iPhoneは画面が消えると音が止まることがあります）。</p>
+      <button class="wide hm-chk" id="tmGymChk">今日のジム：行った</button>
+      <p class="hint">開始・終了はゴング風のビープ、残り10秒で拍子木風の連打が鳴ります。音声ガイドはホーム右上の ⚙️設定 に従います。画面はつけっぱなしにしてください（iPhoneは画面が消えると音が止まることがあります）。</p>
     </div>
   </section>
 
@@ -126,9 +127,14 @@
     <div id="graphView" class="scroll hidden"></div>
   </section>
 
-  <!-- ===== 設定 ===== -->
-  <section id="view-settings" class="view">
-    <header class="topbar"><h1>コース・設定</h1></header>
+  <!-- ===== 筋トレ（exercise.html を埋め込み） ===== -->
+  <section id="view-strength" class="view">
+    <iframe id="stFrame" class="stframe" title="筋トレ"></iframe>
+  </section>
+
+  <!-- ===== コース登録（ランの中） ===== -->
+  <section id="view-course" class="view">
+    <header class="topbar"><button class="link" id="courseBack">‹ ラン</button><h1>コース</h1></header>
     <div class="scroll">
       <div id="courseMap" class="map tall"></div>
       <p class="hint" id="courseHint">「地図で」を押してから地図をタップすると、その地点を登録できます。現地なら「現在地」でも登録できます。</p>
@@ -137,20 +143,24 @@
       <div class="cp-row" data-cp="goal"><span class="dot" style="background:#ff453a"></span><div><b>ゴール</b><small id="cp-goal">未登録</small></div><button data-act="tap">地図で</button><button data-act="here">現在地</button></div>
       <div class="row"><label for="radiusSel">通過の判定半径</label>
         <select id="radiusSel"><option value="12">12 m</option><option value="15">15 m</option><option value="20">20 m</option><option value="25">25 m</option><option value="30">30 m</option></select></div>
-      <div class="row"><label for="voiceChk">音声ガイド</label><input type="checkbox" id="voiceChk"></div>
       <button id="btnClearCourse" class="wide subtle">コースの登録をリセット</button>
-
-      <h2>筋トレ</h2>
-      <a class="wide" href="exercise.html?today=1" style="display:block;text-align:center;text-decoration:none">今日の筋トレ（16種目チェックリスト）</a>
-      <a class="wide" href="exercise.html" style="display:block;text-align:center;text-decoration:none">筋トレ図鑑を開く（3D・16種目）</a>
 
       <h2>動作確認</h2>
       <button id="btnDemo" class="wide">デモ再生を開始（5倍速）</button>
-      <p class="hint">家の中でも、架空のGPSで計測の流れを試せます。デモの記録は履歴に「デモ」と表示されます（削除可）。</p>
+      <p class="hint">家の中でも、架空のGPSで計測の流れを試せます。デモの記録は「記録」に「デモ」と表示されます（削除可）。</p>
+    </div>
+  </section>
+
+  <!-- ===== 設定（ホーム右上の歯車） ===== -->
+  <section id="view-settings" class="view">
+    <header class="topbar"><button class="link" id="settingsBack">‹ ホーム</button><h1>設定</h1></header>
+    <div class="scroll">
+      <div class="row"><label for="voiceChk">音声ガイド（ラン・ジム共通）</label><input type="checkbox" id="voiceChk"></div>
 
       <h2>バックアップ</h2>
       <button id="btnExport" class="wide">データを書き出す</button>
       <label class="wide filebtn">データを読み込む<input type="file" id="importFile" accept="application/json,.json"></label>
+      <p class="hint">書き出しにはラン・ジム・筋トレ・体重の記録が入ります。</p>
       <p class="hint ver">バージョン <span id="verLabel"></span></p>
     </div>
   </section>
@@ -192,16 +202,16 @@
   <button data-view="home" class="on">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</button>
   <button data-view="run">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>計測</button>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8"/></svg>ラン</button>
   <button data-view="timer">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4h12M6 20h12M7 4c0 5 10 5 10 8s-10 3-10 8M17 4c0 5-10 5-10 8"/></svg>タイマー</button>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>ジム</button>
+  <button data-view="strength">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6v12M17.5 6v12M3 9v6M21 9v6M6.5 12h11"/></svg>筋トレ</button>
   <button data-view="history">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>履歴</button>
-  <button data-view="settings">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>コース</button>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>記録</button>
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=0.7.1"></script>
+<script src="app.js?v=0.8.0"></script>
 </body>
 </html>

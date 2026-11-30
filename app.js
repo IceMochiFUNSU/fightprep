@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.7.1（試作）';
+const APP_VERSION = '0.8.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -600,7 +600,7 @@ function render() {
     phase = m === 'lap' ? '周回リピート' : '試合模擬（1分 / 30秒 / 1分）';
     big = m === 'lap' ? '0:00' : '1:00';
     sub = m === 'lap'
-      ? (courseReady(c) ? (c.climb ? 'コース登録済み：上り区間とゴールを自動計測' : 'コース登録済み：ゴール通過で自動停止') : 'コース未登録：ストップは手動（「コース」タブで登録できます）')
+      ? (courseReady(c) ? (c.climb ? 'コース登録済み：上り区間とゴールを自動計測' : 'コース登録済み：ゴール通過で自動停止') : 'コース未登録：ストップは手動（右上の「コース」で登録できます）')
       : 'スタートの3秒後に1Rが始まります';
   } else if (s === 'countdown') {
     phase = m === 'lap' ? `${items.length + 1}本目` : `${items.length + 1}セット目`;
@@ -716,11 +716,23 @@ function sessionSummary(s) {
 }
 
 function renderHistory() {
-  const list = store.data.sessions.filter(s => s.items && s.items.length).sort((a, b) => b.date - a.date);
+  const runs = store.data.sessions.filter(s => s.items && s.items.length).map(s => ({ t: s.date, s }));
+  const byDay = {};
+  strengthLogs().forEach(l => { const k = dayKey(new Date(l.date)); (byDay[k] = byDay[k] || { t: l.date, logs: [] }).logs.push(l); });
+  const strs = Object.values(byDay).map(v => ({ t: v.t, str: v.logs }));
+  const gyms = Object.keys(store.data.checks || {}).filter(k => (store.data.checks[k] || []).includes('gym'))
+    .map(k => { const [y, mo, da] = k.split('-').map(Number); return { t: new Date(y, mo - 1, da, 12).getTime(), gym: true }; });
+  const list = runs.concat(strs, gyms).sort((a, b) => b.t - a.t);
   const el = $('#historyList');
-  if (!list.length) { el.innerHTML = '<p class="empty">まだ記録がありません。<br>「計測」タブから走ってみよう。</p>'; return; }
-  el.innerHTML = list.map(s => {
-    const sm = sessionSummary(s);
+  if (!list.length) { el.innerHTML = '<p class="empty">まだ記録がありません。<br>ラン・ジム・筋トレをやると、ここに並びます。</p>'; return; }
+  const dOnly = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+  el.innerHTML = list.map(x => {
+    if (x.gym) return `<div class="card nolink"><div class="t"><span>${dOnly(x.t)}</span><span><span class="tag gym">ジム</span></span></div><div class="m">キックジム</div></div>`;
+    if (x.str) {
+      const sets = x.str.map(l => { const kg = Math.max(0, ...l.sets.map(z => z.kg || 0)); return `${EX_NAME[l.ex] || l.ex} ${kg ? kg + 'kg' : '自重'}×${l.sets.map(z => z.reps).join('/')}`; });
+      return `<div class="card nolink"><div class="t"><span>${dOnly(x.t)}</span><span><span class="tag str">筋トレ</span></span></div><div class="m">${x.str.length} / 16 種目</div><div class="s">${esc(sets.join('　'))}</div></div>`;
+    }
+    const s = x.s, sm = sessionSummary(s);
     return `<button class="card" data-id="${esc(s.id)}">
       <div class="t"><span>${fmtDate(s.date)}</span><span><span class="tag ${s.type}">${s.type === 'lap' ? '周回リピート' : '試合模擬'}</span>${s.demo ? '<span class="tag demo">デモ</span>' : ''}</span></div>
       <div class="m">${sm.main}</div><div class="s">${sm.sub}</div></button>`;
@@ -820,7 +832,7 @@ function hideLock() { $('#lockOverlay').classList.add('hidden'); }
 
 /* ---------- バックアップ ---------- */
 async function exportData() {
-  const json = JSON.stringify(store.data);
+  const json = JSON.stringify(Object.assign({}, store.data, { strength: { logs: strengthLogs() } }));
   const d = new Date();
   const name = `fightprep-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   const file = new File([json], name, { type: 'application/json' });
@@ -846,6 +858,11 @@ function importData(file) {
     store.data.sessions.push(...add);
     if (Array.isArray(d.weights)) { const have = new Set((store.data.weights || []).map(w => w.d)); store.data.weights = (store.data.weights || []).concat(d.weights.filter(w => w && w.d && !have.has(w.d))); }
     if (d.checks && typeof d.checks === 'object') { store.data.checks = store.data.checks || {}; Object.keys(d.checks).forEach(k => { store.data.checks[k] = Array.from(new Set([...(store.data.checks[k] || []), ...(d.checks[k] || [])])); }); }
+    if (d.strength && Array.isArray(d.strength.logs)) {
+      const cur = strengthLogs(), have = new Set(cur.map(l => l.ex + '@' + l.date));
+      const merged = cur.concat(d.strength.logs.filter(l => l && l.ex && !have.has(l.ex + '@' + l.date))).sort((a, b) => a.date - b.date);
+      try { localStorage.setItem(STRENGTH_KEY, JSON.stringify({ logs: merged })); } catch (e) {}
+    }
     const c = store.data.course;
     if (!c.start && !c.goal && d.course) store.data.course = Object.assign({ radius: 20 }, d.course);
     store.save();
@@ -941,7 +958,7 @@ function renderHome() {
     html += `<div class="hm-task ${ws ? 'done' : ''}">
       <div class="hm-tt"><span class="hm-k k-str">筋</span><b>筋トレ（土日どちらか）</b>${ws ? `<span class="ok">✓ ${DOW[ws.getDay()]}曜に実施</span>` : ''}</div>
       <p>${tdN ? `今日 ${tdN} / 16 種目おわり。` : ws ? '今週末の分は記録済み。' : (today.getDay() === 6 ? '今日か明日のどちらかで1回。16種目を順番にやって、終わったらタップ。' : '昨日やってなければ今日。16種目を順番にやって、終わったらタップ。')}</p>
-      <a class="wide hm-go" href="exercise.html?today=1">${tdN ? '続きをやる' : '今日の筋トレを始める（16種目）'}</a>
+      <button class="wide hm-go" data-view="strength">${tdN ? '続きをやる' : '今日の筋トレを始める（16種目）'}</button>
     </div>`;
   }
   if (days > 0 && days <= 7) html += `<p class="banner">試合週。量は落として、疲れを抜く方向で（目安）。</p>`;
@@ -989,19 +1006,28 @@ function renderHome() {
     <select data-dow="${dow}">${Object.keys(KIND).map(k => `<option value="${k}" ${planFor(dow) === k ? 'selected' : ''}>${KIND[k].name}</option>`).join('')}</select></div>`).join('');
 }
 
+// 今日のチェック（ジムの「行った」など）を切り替える
+function toggleCheck(w) {
+  const k = dayKey(new Date());
+  const ch = store.data.checks = store.data.checks || {};
+  const l = ch[k] = ch[k] || [];
+  if (l.includes(w)) ch[k] = l.filter(x => x !== w); else l.push(w);
+  if (!ch[k].length) delete ch[k];
+  store.save();
+}
+function renderGymChk() {
+  const on = ((store.data.checks || {})[dayKey(new Date())] || []).includes('gym');
+  const b = $('#tmGymChk');
+  b.classList.toggle('on', on);
+  b.textContent = on ? '今日のジム：行った ✓（タップで取り消し）' : '今日のジム：行った';
+}
+
 function bindHome() {
   $('#view-home').addEventListener('click', e => {
     const go = e.target.closest('.hm-go');
-    if (go) { showView('run'); R.setMode(go.dataset.mode); return; }
+    if (go) { if (go.dataset.view) { showView(go.dataset.view); return; } showView('run'); R.setMode(go.dataset.mode); return; }
     const ck = e.target.closest('.hm-chk');
-    if (ck) {
-      const k = dayKey(new Date()), w = ck.dataset.chk;
-      const ch = store.data.checks = store.data.checks || {};
-      const l = ch[k] = ch[k] || [];
-      if (l.includes(w)) ch[k] = l.filter(x => x !== w); else l.push(w);
-      if (!ch[k].length) delete ch[k];
-      store.save(); renderHome();
-    }
+    if (ck) { toggleCheck(ck.dataset.chk); renderHome(); }
   });
   $('#hmPlan').addEventListener('change', e => {
     const s = e.target.closest('select'); if (!s) return;
@@ -1254,18 +1280,31 @@ function bindExtras() {
   bindTimer();
 }
 
+// タブにない画面は、親のタブを光らせる（コース→ラン、設定→ホーム）
+const PARENT_TAB = { course: 'run', settings: 'home' };
 function showView(v) {
+  const wasActive = $('#view-' + v).classList.contains('active');
   $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
-  $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === (PARENT_TAB[v] || v)));
+  if (v === 'strength') {
+    // 初回に読み込む。表示中にもう一度タブを押したら「今日の筋トレ」へ戻す
+    const f = $('#stFrame');
+    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.8.0');
+  }
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
   if (v === 'history') setHistMode($('#histSeg button.on').dataset.h);
-  if (v === 'timer') tm.render();
-  if (v === 'settings') setTimeout(initCourseView, 50);
+  if (v === 'timer') { tm.render(); renderGymChk(); }
+  if (v === 'course') setTimeout(initCourseView, 50);
 }
 
 function bind() {
   $$('.tabbar button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  $('#btnSettings').addEventListener('click', () => showView('settings'));
+  $('#settingsBack').addEventListener('click', () => showView('home'));
+  $('#btnCourse').addEventListener('click', () => showView('course'));
+  $('#courseBack').addEventListener('click', () => showView('run'));
+  $('#tmGymChk').addEventListener('click', () => { toggleCheck('gym'); renderGymChk(); toast(((store.data.checks || {})[dayKey(new Date())] || []).includes('gym') ? '今日のジムを記録しました' : '取り消しました'); });
   $$('#modeSeg button').forEach(b => b.addEventListener('click', () => R.setMode(b.dataset.mode)));
   $('#btnMain').addEventListener('click', () => R.mainButton());
   $('#btnEnd').addEventListener('click', () => R.endSession());
@@ -1278,7 +1317,7 @@ function bind() {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => ub.addEventListener(ev, () => { clearTimeout(holdT); ub.classList.remove('holding'); }));
   ub.addEventListener('contextmenu', e => e.preventDefault());
 
-  $('#historyList').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(c.dataset.id); });
+  $('#historyList').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && c.dataset.id) openDetail(c.dataset.id); });
   $('#detailBack').addEventListener('click', () => { $('#detail').classList.add('hidden'); detailId = null; });
   $('#detailDel').addEventListener('click', () => {
     if (!detailId) return;
@@ -1317,7 +1356,7 @@ function bind() {
     $('#btnDemo').classList.toggle('on', demo.active);
     firstFix = true; follow = true;
     drawCourse(runCourseLayer, activeCourse());
-    if (demo.active) { toast('デモ再生を開始しました。「計測」タブでスタートを押してください'); }
+    if (demo.active) { toast('デモ再生を開始しました。「ラン」でスタートを押してください'); showView('run'); }
     renderRepList(); render();
   });
 
