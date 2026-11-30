@@ -51,6 +51,7 @@ function standSoft(rig, knee = 7) {
 function breathe(rig, t, amt = 1.2) { rig.rotW('spine_03', AX.X, Math.sin(t * 2.1) * amt * DEG); }
 // 両手でボールを持つ：中心 B、体の左向き left、前向き f
 function holdBall(rig, B, left, f) {
+  rig.ballPos = B.clone();
   for (const [s, k] of SIDES) {
     const w = B.clone().add(left.clone().multiplyScalar(k * 0.155)).sub(f.clone().multiplyScalar(0.085));
     rig.armIK(s, w, V(0, -1, 0).add(left.clone().multiplyScalar(k * 0.7)), left.clone().multiplyScalar(-k));
@@ -85,8 +86,8 @@ export const EXERCISES = {
     ],
     cam: { ty: 0.85, dist: 1.0, view: 'side' },
     pose(rig, p) {
-      const h = lerp(66, 2, p);
-      rig.setRoot(V(0, lerp(0.925, 0.942, p), lerp(-0.20, -0.05, p)));
+      const h = lerp(80, 2, p);
+      rig.setRoot(V(0, lerp(0.915, 0.942, p), lerp(-0.25, -0.05, p)));
       trunk(rig, h, 0, { pelvis: [0.62, 0], s1: [0.16, 0], s2: [0.12, 0], s3: [0.1, 0] });
       rig.rotW('neck_01', AX.X, -h * 0.28 * DEG);
       for (const [s, k] of SIDES) plant(rig, s, k * 0.13, -0.07, { yaw: 5, pole: V(0.05 * k, 0, 1) });
@@ -162,14 +163,12 @@ export const EXERCISES = {
       for (const [s, k] of SIDES) {
         plant(rig, s, k * 0.17, -0.07, { yaw: 10, y: ANKLE_Y + heel * 0.075, dir: footPointed(k * 10, heel), pole: V(0.35 * k, 0, 1) });
       }
-      // 腕振り：下ろした状態からの角度（後ろ -、前上 +）
-      const th = lerp(-45, 160, p) * DEG;
+      // 腕振り：体の横に下ろした状態から、後ろ(-)〜前上(+)へ振る
+      const th = lerp(-50, 165, p) * DEG;
       for (const [s, k] of SIDES) {
-        const d = V(k * 0.18, -Math.cos(th), Math.sin(th)).normalize();
-        rig.aim('upperarm_' + s, d);
-        const d2 = d.clone().applyAxisAngle(V(1, 0, 0), -14 * DEG);
-        rig.aim('lowerarm_' + s, d2, { rest: V(0, -1, 0), want: V(-k, 0, 0) });
-        grip(rig, s, k, 0.75);
+        grip(rig, s, k, 0.5);
+        rig.rotW('lowerarm_' + s, AX.Y, -k * 18 * DEG);
+        rig.rotWQ('upperarm_' + s, Q(AX.X, -th).multiply(Q(AX.Z, -k * 78 * DEG)));
       }
     },
   },
@@ -238,7 +237,7 @@ export const EXERCISES = {
       { bad: '勢いで速く振る', fix: '片側1秒。切り返しで一瞬止める' },
       { bad: '息を止める', fix: 'ひねるたびに短く吐く' },
     ],
-    cam: { ty: 0.5, dist: 0.88, view: 'diag' },
+    cam: { ty: 0.5, dist: 0.9, view: 'diag', off: V(1.2, 1.9, 3.2) },
     pose(rig, p) {
       const a = lerp(-42, 42, p);
       rig.setRoot(V(0, 0.19, -0.06));
@@ -249,7 +248,7 @@ export const EXERCISES = {
       const cq = rig.cum('spine_03');
       const f = V(0, 0, 1).applyQuaternion(cq), left = V(1, 0, 0).applyQuaternion(cq);
       const s = Math.abs(a) / 42;
-      const B = rig.wpos('spine_03').add(f.clone().multiplyScalar(0.40)).add(V(0, -0.2 - 0.1 * s * s, 0));
+      const B = rig.wpos('spine_03').add(f.clone().multiplyScalar(0.36)).add(V(0, -0.13 - 0.12 * s * s, 0));
       holdBall(rig, B, left, f);
     },
   },

@@ -96,7 +96,7 @@ class Rig {
   }
   reset() {
     for (const k in this.b) this.b[k].quaternion.copy(this.b[k].userData.rest);
-    this.q = {}; this.root = null; this.lift = 0; this.ballAway = 0; this.ballOffset = null;
+    this.q = {}; this.root = null; this.lift = 0; this.ballAway = 0; this.ballOffset = null; this.ballPos = null;
   }
   rotW(name, axis, angle) { this.rotWQ(name, Q(axis, angle)); }
   rotWQ(name, q) { if (!this.b[name]) return; this.q[name] = q.clone().multiply(this.q[name] || new THREE.Quaternion()); }
@@ -434,7 +434,8 @@ export class ExerciseViewer {
 
   setView(v, instant) {
     const T = this.camTarget || V(0, 1.0, 0);
-    const P = VIEW_OFF[v].clone().multiplyScalar(this.camScale || 1).add(T);
+    const off = (v === 'diag' && this.ex && this.ex.cam && this.ex.cam.off) ? this.ex.cam.off : VIEW_OFF[v];
+    const P = off.clone().multiplyScalar(this.camScale || 1).add(T);
     this.camGoal = { pos: P, target: T };
     if (instant) { this.camera.position.copy(P); this.controls.target.copy(T); this.camGoal = null; }
   }
@@ -457,7 +458,7 @@ export class ExerciseViewer {
         pr.obj.quaternion.setFromUnitVectors(V(0, 1, 0), L.sub(R).normalize());
       } else if (pr.type === 'mball') {
         const L = this._gripWorld('l'), R = this._gripWorld('r');
-        const c = L.clone().add(R).multiplyScalar(0.5);
+        const c = this.rig.ballPos ? this.rig.ballPos.clone().add(V(0, this.rig.lift || 0, 0)) : L.clone().add(R).multiplyScalar(0.5);
         if (this.rig.ballOffset) c.add(this.rig.ballOffset);
         const away = this.rig.ballAway || 0;
         if (pr.fly && away > 0) c.add(pr.fly.clone().multiplyScalar(away * 2.2)).add(V(0, away * 0.15, 0));
