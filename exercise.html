@@ -258,7 +258,7 @@ if (QS.get('today')) {
         <div class="stp"><button data-a="kg" data-i="${i}" data-d="-1">−</button><b>${fmtKg(z.kg)}</b><button data-a="kg" data-i="${i}" data-d="1">＋</button></div>
         <div class="stp"><button data-a="reps" data-i="${i}" data-d="-1">−</button><b>${z.reps}回</b><button data-a="reps" data-i="${i}" data-d="1">＋</button></div>
         ${sets.length > 1 ? `<button class="del" data-a="del" data-i="${i}" aria-label="このセットを消す">×</button>` : ''}</div>`).join('')
-        + `<div class="eda"><button data-a="add">＋ セットを追加</button><button data-a="allkg">全セットを1セット目の重さに</button></div></div>`;
+        + `<div class="eda"><button data-a="add">＋ セットを追加</button><button data-a="allkg">重さを1セット目にそろえる</button></div></div>`;
     }
     return html;
   };
@@ -330,7 +330,9 @@ if (QS.get('today')) {
   $('#rpeOk').onclick = () => {
     $('#rpeM').hidden = true;
     const n = commit(draft.items, TODAY, Date.now());
-    draft = { day: TODAY, items: {} }; saveDraft(draft); openEx = null; render();
+    // ✓を付けていない種目の「重さ・回数の調整」は下書きに残す
+    const keep = {}; Object.keys(draft.items).forEach(k => { if (!draft.items[k].done) keep[k] = draft.items[k]; });
+    draft = { day: TODAY, items: keep }; saveDraft(draft); openEx = null; render();
     toast(`${n}種目を記録しました 💪`);
     if (EMBED) setTimeout(() => { try { parent.showView('history'); } catch {} }, 900);
   };
