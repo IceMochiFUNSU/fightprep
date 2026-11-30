@@ -467,7 +467,7 @@ export const EXERCISES = {
       { bad: '腰が反って浮く', fix: '腰を床に押しつけたまま行う' },
       { bad: '息を止める', fix: '丸めながら吐き切る' },
     ],
-    cam: { ty: 0.3, dist: 0.85, view: 'diag', off: V(2.3, 1.4, 1.6) },
+    cam: { ty: 0.28, tz: 0.12, dist: 1.0, view: 'diag', off: V(2.6, 1.5, 1.9) },
     pose(rig, p) {
       const c = lerp(0, 40, p);
       rig.setRoot(V(0, 0.14, 0.05));
@@ -510,7 +510,7 @@ export const EXERCISES = {
       { bad: '胸でバウンドさせる', fix: '触れたら一瞬止めてから押す' },
       { bad: '一人で限界まで追い込む', fix: '補助者かセーフティバーを使い、2回余裕を残す' },
     ],
-    cam: { ty: 0.7, tz: -0.15, dist: 0.95, view: 'diag', off: V(2.2, 1.5, 1.6) },
+    cam: { ty: 0.72, tz: -0.1, dist: 1.0, view: 'diag', off: V(3.0, 1.3, 0.9) },
     pose(rig, p) {
       rig.setRoot(V(0, 0.585, 0.15));
       rig.rotW('pelvis', AX.X, -90 * DEG);
@@ -518,7 +518,6 @@ export const EXERCISES = {
       rig.rotW('neck_01', AX.X, 8 * DEG);
       for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.32, ANKLE_Y, 0.62), V(0.3 * k, 1, 0.2), footFlat(k * 18));
       const y = lerp(0.665, 1.0, p), z = lerp(-0.22, -0.3, p);
-      rig.barPos = V(0, y + 0.1, z); rig.barDir = V(1, 0, 0);
       for (const [s, k] of SIDES) { rig.armIK(s, V(k * 0.4, y, z), V(k, -1, 0.2), V(0, 0, 1)); grip(rig, s, k); }
     },
   },
@@ -546,7 +545,7 @@ export const EXERCISES = {
       { bad: 'お尻がベンチから離れすぎる', fix: '背中がベンチをこするくらい近く' },
       { bad: '脚の力で上がる', fix: '足は添えるだけ。腕で押す' },
     ],
-    cam: { ty: 0.6, tz: -0.1, dist: 0.9, view: 'diag', off: V(2.6, 1.0, 2.4) },
+    cam: { ty: 0.6, tz: -0.15, dist: 0.95, view: 'diag', off: V(2.9, 1.1, -1.4) },
     pose(rig, p) {
       rig.setRoot(V(0, lerp(0.22, 0.43, p), lerp(-0.15, -0.18, p)));
       trunk(rig, lerp(12, 6, p), 0, { pelvis: [0.4, 0], s1: [0.3, 0], s2: [0.2, 0], s3: [0.1, 0] });
