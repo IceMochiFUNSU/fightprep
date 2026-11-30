@@ -50,7 +50,10 @@ function standSoft(rig, knee = 7) {
 }
 function breathe(rig, t, amt = 1.2) { rig.rotW('spine_03', AX.X, Math.sin(t * 2.1) * amt * DEG); }
 // 両手でボールを持つ：中心 B、体の左向き left、前向き f
-function holdBall(rig, B, left, f) {
+function holdBall(rig, B, left, f, reach = 0.4) {
+  // 腕が届く範囲にボールを収める（肩の中点から reach 以内）
+  const S = rig.wpos('upperarm_l').add(rig.wpos('upperarm_r')).multiplyScalar(0.5);
+  const d = B.clone().sub(S); if (d.length() > reach) B = S.add(d.setLength(reach));
   rig.ballPos = B.clone();
   for (const [s, k] of SIDES) {
     const w = B.clone().add(left.clone().multiplyScalar(k * 0.155)).sub(f.clone().multiplyScalar(0.085));
@@ -164,7 +167,7 @@ export const EXERCISES = {
         plant(rig, s, k * 0.17, -0.07, { yaw: 10, y: ANKLE_Y + heel * 0.075, dir: footPointed(k * 10, heel), pole: V(0.35 * k, 0, 1) });
       }
       // 腕振り：体の横に下ろした状態から、後ろ(-)〜前上(+)へ振る
-      const th = lerp(-50, 165, p) * DEG;
+      const th = lerp(-50, 150, p) * DEG;
       for (const [s, k] of SIDES) {
         grip(rig, s, k, 0.5);
         rig.rotW('lowerarm_' + s, AX.Y, -k * 18 * DEG);
@@ -209,8 +212,8 @@ export const EXERCISES = {
       plant(rig, 'r', -0.31, -0.03 - pivot * 0.03, { yaw: lerp(12, 55, pivot), y: ANKLE_Y + pivot * 0.06, dir: footPointed(-lerp(12, 55, pivot), pivot * 0.7), pole: kneePole(-1) });
       if (ph.key === 'top') rig.ballAway = Math.sin(Math.PI * ph.u);
       const f = V(Math.sin(Yr), 0, Math.cos(Yr)), left = V(Math.cos(Yr), 0, -Math.sin(Yr));
-      const B = V(lerp(-0.05, 0.06, p), lerp(0.97, 1.22, p), -0.03).add(f.clone().multiplyScalar(lerp(0.34, 0.6, p)));
-      holdBall(rig, B, left, f);
+      const B = V(lerp(-0.05, 0.06, p), lerp(1.0, 1.25, p), -0.03).add(f.clone().multiplyScalar(lerp(0.3, 0.6, p)));
+      holdBall(rig, B, left, f, lerp(0.42, 0.5, p));
     },
   },
 
