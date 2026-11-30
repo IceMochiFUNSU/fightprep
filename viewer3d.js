@@ -122,12 +122,12 @@ export class ExerciseViewer {
     s.background = new THREE.Color(0x0b0b0c);
     s.fog = new THREE.Fog(0x0b0b0c, 5, 11);
 
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
-    this.camera.position.set(2.0, 1.55, 3.0);
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+    this.camera.position.set(2.3, 1.6, 3.3);
     this.controls = new OrbitControls(this.camera, r.domElement);
-    this.controls.target.set(0, 1.05, 0);
+    this.controls.target.set(0, 1.0, 0);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false; this.controls.minDistance = 1.6; this.controls.maxDistance = 6;
+    this.controls.enablePan = false; this.controls.minDistance = 1.6; this.controls.maxDistance = 7;
     this.controls.minPolarAngle = 15 * DEG; this.controls.maxPolarAngle = 100 * DEG;
     this.controls.addEventListener('start', () => { this.camGoal = null; });
 
@@ -286,8 +286,8 @@ export class ExerciseViewer {
   }
 
   setView(v) {
-    const T = new THREE.Vector3(0, 1.05, 0);
-    const P = { diag: V(2.0, 1.55, 3.0), front: V(0, 1.3, 3.7), side: V(3.7, 1.3, 0.2), back: V(-0.4, 1.5, -3.7), top: V(0.8, 3.3, 1.6) }[v];
+    const T = new THREE.Vector3(0, 1.0, 0);
+    const P = { diag: V(2.3, 1.6, 3.3), front: V(0, 1.25, 4.1), side: V(4.0, 1.3, 0.3), back: V(-0.4, 1.5, -4.1), top: V(0.8, 3.7, 1.9) }[v];
     this.camGoal = { pos: P, target: T };
   }
 
