@@ -11,8 +11,8 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./viewer3d.js": "./viewer3d.js?v=0.3.2",
-  "./exercises.js": "./exercises.js?v=0.3.2"
+  "./viewer3d.js": "./viewer3d.js?v=0.4.0",
+  "./exercises.js": "./exercises.js?v=0.4.0"
 } }
 </script>
 <style>
@@ -79,10 +79,24 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
 .btn.ghost{background:#22242a;color:var(--txt)}.btn.pri{background:var(--acc);color:#111}
 .row{display:flex;gap:8px}
 .lic{font-size:10px;color:#55585e;text-align:center;margin:18px 16px 0;line-height:1.6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 10px 0}
+.card{display:block;text-decoration:none;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 14px 13px;min-height:118px;position:relative;overflow:hidden}
+.card .k{font-size:11px;font-weight:800;color:var(--acc);letter-spacing:.06em}
+.card .n{font-size:17px;font-weight:900;font-style:italic;line-height:1.25;margin-top:6px}
+.card .e{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.4}
+.card .tag{position:absolute;right:10px;bottom:10px;font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(255,106,26,.16);color:#ff8a4a}
+.card.soon{opacity:.45;pointer-events:none}.card.soon .tag{background:#22242a;color:var(--sub)}
+.gh{grid-column:1/-1;font-size:12px;color:var(--sub);font-weight:800;letter-spacing:.1em;margin:12px 4px 0}
 </style>
 </head>
 <body>
-<header><a href="./">‹ 戻る</a></header>
+<header><a href="./" id="back">‹ 戻る</a><a href="exercise.html" id="toList" style="margin-left:auto">筋トレ図鑑 ›</a></header>
+<main id="list" hidden>
+<div class="ttl"><div class="cat">STRENGTH LIBRARY</div><h1>筋トレ図鑑</h1><div class="en">タップで3Dのフォームを確認</div></div>
+<div class="grid" id="grid"></div>
+<p class="lic">3D人体モデル: Quaternius “Universal Base Characters” (CC0 1.0)</p>
+</main>
+<main id="detail">
 <div class="ttl"><div class="cat" id="cat"></div><h1 id="name"></h1><div class="en" id="en"></div></div>
 
 <div class="stage" id="stage">
@@ -109,22 +123,37 @@ ol.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-r
   <div class="row"><button class="btn ghost" id="addSet">＋ セット追加</button><button class="btn pri" id="saveSets" style="flex:1">記録する</button></div>
 </section>
 <p class="lic">3D人体モデル: Quaternius “Universal Base Characters” (CC0 1.0)</p>
+</main>
 
 <script type="module">
 import { ExerciseViewer, MUSCLES } from './viewer3d.js';
-import { EXERCISES } from './exercises.js';
+import { EXERCISES, ORDER, COMING } from './exercises.js';
 
-const id = new URLSearchParams(location.search).get('ex') || 'side_raise';
-const ex = EXERCISES[id] || EXERCISES.side_raise;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const id = new URLSearchParams(location.search).get('ex');
+const ex = EXERCISES[id];
+const mname = (k) => { const [b, side] = k.split('@'); return MUSCLES[b].name + (side ? (ex.sideNote || '（片側）') : ''); };
+
+// ── 一覧モード（?ex なし）
+if (!ex) {
+  $('#detail').remove(); $('#list').hidden = false; $('#toList').remove();
+  document.title = '筋トレ図鑑 | Fight Prep';
+  const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
+  const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
+  const look = ORDER.filter(k => !fight.includes(k));
+  $('#grid').innerHTML = `<div class="gh">試合直結（脚・体幹）</div>` + fight.map(k => card(EXERCISES[k])).join('')
+    + `<div class="gh">見た目枠・上半身</div>` + look.map(k => card(EXERCISES[k])).join('')
+    + COMING.map(c => `<div class="card soon"><div class="k">${esc(c.category)}</div><div class="n">${esc(c.name)}</div><span class="tag">準備中</span></div>`).join('');
+  throw new Error('list-mode');
+}
 
 // ── テキスト部分
 document.title = ex.name + ' | Fight Prep';
 $('#cat').textContent = ex.category + ' ・ ' + ex.equip + ' ・ ' + ex.priority;
 $('#name').textContent = ex.name; $('#en').textContent = ex.en;
 $('#legend').innerHTML = `<div class="lg"><span class="dot d1"></span>主に効く</div><div class="lg"><span class="dot d2"></span>補助</div>`;
-$('#mus').innerHTML = ex.primary.map(k => `<span class="chip c1">${esc(MUSCLES[k].name)}</span>`).join('') + ex.secondary.map(k => `<span class="chip c2">${esc(MUSCLES[k].name)}</span>`).join('');
+$('#mus').innerHTML = ex.primary.map(k => `<span class="chip c1">${esc(mname(k))}</span>`).join('') + ex.secondary.map(k => `<span class="chip c2">${esc(mname(k))}</span>`).join('');
 $('#target').textContent = ex.target + '。テンポ：' + ex.tempoText;
 $('#steps').innerHTML = ex.steps.map(s => `<li>${esc(s)}</li>`).join('');
 $('#mis').innerHTML = ex.mistakes.map(m => `<div class="mi"><div class="b">${esc(m.bad)}</div><div class="f">${esc(m.fix)}</div></div>`).join('');
@@ -140,7 +169,7 @@ function renderLast() {
     const top = Math.max(...l.sets.map(s => s.kg));
     $('#last').innerHTML = `<div><span>日付</span><b>${new Date(l.date).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</b></div><div><span>内容</span><b>${top}kg × ${l.sets.map(s => s.reps).join('/')}</b></div>`;
   } else {
-    $('#last').innerHTML = `<div><span>これまで（申告）</span><b>${esc(ex.last.text)}</b></div><div><span>テンポ</span><b style="font-size:15px">${esc(ex.tempoText)}</b></div>`;
+    $('#last').innerHTML = `<div><span>${ex.last.text.startsWith('目安') ? '目安（初回）' : 'これまで（申告）'}</span><b style="font-size:15px">${esc(ex.last.text.replace(/^目安：/, ''))}</b></div><div><span>テンポ</span><b style="font-size:15px">${esc(ex.tempoText)}</b></div>`;
   }
 }
 let sets = [];
@@ -158,7 +187,7 @@ const stage = $('#stage');
 const svg = $('#callout');
 const PH_COLOR = { up: '#ff6a1a', top: '#ff6a1a', down: '#ffa424', bottom: '#9a9ca3' };
 let lastKey = '';
-const label = MUSCLES[ex.primary[0]].name;
+const label = mname(ex.primary[0]);
 function onPhase(ph, v) {
   if (ph.key !== lastKey) { lastKey = ph.key; $('#pl').textContent = ph.label; $('#pl').style.color = PH_COLOR[ph.key]; }
   $('#pt').textContent = ex.tempoText;
@@ -177,6 +206,8 @@ try {
   viewer = new ExerciseViewer(stage, { onPhase });
   await viewer.load();
   viewer.setExercise(ex);
+  const v0 = (ex.cam && ex.cam.view) || 'diag';
+  document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === v0));
   $('#loading').remove();
   window.__viewer = viewer;
 } catch (e) {
