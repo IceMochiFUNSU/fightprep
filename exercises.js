@@ -13,6 +13,18 @@ function standSoft(rig, knee = 7) {
     rig.rotW('thigh_' + s, AX.X, -knee * DEG);
   }
 }
+// ダンベルを握る手（Tポーズで手のひらが下・指は外向き → 指を下へ巻き込む）
+export function grip(rig, side, k, amt = 1) {
+  const curl = [55, 78, 52];   // 付け根・中・先の曲げ角
+  for (const f of ['index', 'middle', 'ring', 'pinky']) {
+    const extra = f === 'pinky' ? 6 : f === 'ring' ? 3 : 0;
+    for (let j = 3; j >= 1; j--) rig.rotW(`${f}_0${j}_${side}`, AX.Z, -k * (curl[j - 1] + extra) * amt * DEG);
+  }
+  // 親指：持ち手の下側から人差し指側へ回り込む
+  rig.rotW(`thumb_03_${side}`, AX.Z, -k * 25 * amt * DEG);
+  rig.rotW(`thumb_02_${side}`, AX.Z, -k * 15 * amt * DEG);
+  rig.rotW(`thumb_01_${side}`, AX.Y, -k * 12 * amt * DEG);
+}
 function breathe(rig, t, amt = 1.2) { rig.rotW('spine_03', AX.X, Math.sin(t * 2.1) * amt * DEG); }
 
 export const EXERCISES = {
@@ -48,6 +60,7 @@ export const EXERCISES = {
       const fwd = lerp(14, 22, p) * DEG;     // 体の少し前（肩甲骨面）
       const elbow = lerp(12, 16, p) * DEG;   // 肘は軽く曲げて固定
       for (const [s, k] of [['l', 1], ['r', -1]]) {
+        grip(rig, s, k);
         rig.rotW('hand_' + s, AX.Z, k * lerp(4, -6, p) * DEG);           // 手首は真っ直ぐ寄り
         rig.rotW('lowerarm_' + s, AX.Y, -k * elbow);
         rig.rotWQ('upperarm_' + s, Q(AX.Y, -k * fwd).multiply(Q(AX.Z, -k * down)));

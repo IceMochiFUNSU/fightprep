@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.2.0（試作）';
+const APP_VERSION = '0.3.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -18,9 +18,9 @@ const MAX_ACC = 35;                // これより精度が悪い点は使わな
 const MAX_SPEED = 9.5;             // これより速い移動はGPSの飛びとみなす（m/s）
 const TRACK_COLORS = ['#ff9f0a', '#0a84ff', '#30d158', '#bf5af2', '#ff375f', '#64d2ff', '#ffd60a', '#ac8e68'];
 const CP_META = {
-  start: { label: 'スタート', color: '#30d158' },
-  climb: { label: '上り終わり', color: '#ffd60a' },
-  goal:  { label: 'ゴール', color: '#ff453a' },
+  start: { label: 'スタート', short: 'S', color: '#30d158' },
+  climb: { label: '上り終わり', short: '坂', color: '#ffd60a' },
+  goal:  { label: 'ゴール', short: 'G', color: '#ff453a' },
 };
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -326,7 +326,7 @@ const R = {
     if (this.mode === 'sim' && c.phase < c.dists.length) c.dists[c.phase] += d;
     c.lastPt = pt;
     c.track.push(packPt(pt, c.start));
-    trackLine.addLatLng([pt.lat, pt.lng]);
+    trackLine.addLatLng([pt.lat, pt.lng], d / dt);
   },
 
   checkGates(pt) {
@@ -451,14 +451,75 @@ const R = {
 
 /* ---------- 地図 ---------- */
 function makeMap(el, opts = {}) {
-  const map = L.map(el, Object.assign({ zoomControl: false, attributionControl: true }, opts))
+  const map = L.map(el, Object.assign({ zoomControl: false, attributionControl: true, zoomSnap: 0.25 }, opts))
     .setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 16);
-  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
-    maxZoom: 19, maxNativeZoom: 18,
-    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>',
+  // ダークな地図（CARTO Dark Matter / OpenStreetMap）
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd', maxZoom: 20, maxNativeZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
   }).addTo(map);
   map.attributionControl.setPrefix(false);
   return map;
+}
+
+/* ペースで色分けしたルート線（Nike Run風） */
+const PACE_STOPS = [[2.3, [255, 69, 58]], [3.0, [255, 159, 10]], [3.7, [255, 214, 10]], [4.4, [48, 209, 88]]]; // m/s → 色
+function paceColor(v) {
+  if (v == null || !isFinite(v)) return '#ff6a1a';
+  const S = PACE_STOPS;
+  if (v <= S[0][0]) return `rgb(${S[0][1]})`;
+  for (let i = 1; i < S.length; i++) {
+    if (v <= S[i][0]) {
+      const t = (v - S[i - 1][0]) / (S[i][0] - S[i - 1][0]);
+      const c = S[i - 1][1].map((a, k) => Math.round(a + (S[i][1][k] - a) * t));
+      return `rgb(${c})`;
+    }
+  }
+  return `rgb(${S[S.length - 1][1]})`;
+}
+class RouteLine {
+  constructor(map, opts = {}) {
+    this.w = opts.weight || 6;
+    this.group = L.layerGroup().addTo(map);
+    this.glow = L.polyline([], { color: opts.glow || '#ff6a1a', weight: this.w + 12, opacity: 0.16, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
+    this.casing = L.polyline([], { color: '#000', weight: this.w + 4, opacity: 0.6, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.group);
+    this.segs = L.layerGroup().addTo(this.group);
+    this.start = null; this.prev = null; this.vs = [];
+  }
+  setLatLngs(arr) {
+    this.glow.setLatLngs([]); this.casing.setLatLngs([]); this.segs.clearLayers();
+    this.prev = null; this.vs = [];
+    if (this.start) { this.start.remove(); this.start = null; }
+    (arr || []).forEach(ll => this.addLatLng(ll));
+  }
+  addLatLng(ll, v) {
+    this.glow.addLatLng(ll); this.casing.addLatLng(ll);
+    if (!this.prev) {
+      this.start = L.marker(ll, { icon: L.divIcon({ className: 'pin-start', iconSize: [14, 14] }), interactive: false }).addTo(this.group);
+    } else {
+      if (v != null) { this.vs.push(v); if (this.vs.length > 4) this.vs.shift(); }
+      const sv = this.vs.length ? this.vs.reduce((a, b) => a + b, 0) / this.vs.length : null;
+      L.polyline([this.prev, ll], { color: paceColor(sv), weight: this.w, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.segs);
+    }
+    this.prev = ll;
+  }
+  remove() { this.group.remove(); }
+}
+// 保存済みトラック [[lat,lng,tSec],...] をペース色で描く
+function drawPacedTrack(layer, track, opts = {}) {
+  const g = L.layerGroup().addTo(layer);
+  const rl = new RouteLine(g, opts);
+  for (let i = 0; i < track.length; i++) {
+    const p = track[i], q = track[i - 1];
+    let v = null;
+    if (q) { const dt = p[2] - q[2]; if (dt > 0) v = dist({ lat: q[0], lng: q[1] }, { lat: p[0], lng: p[1] }) / dt; }
+    rl.addLatLng([p[0], p[1]], v);
+  }
+  if (track.length > 1) {
+    const e = track[track.length - 1];
+    L.marker([e[0], e[1]], { icon: L.divIcon({ className: 'pin-end', iconSize: [16, 16] }), interactive: false }).addTo(g);
+  }
+  return g;
 }
 function drawCourse(layer, c) {
   layer.clearLayers();
@@ -466,22 +527,37 @@ function drawCourse(layer, c) {
   ['start', 'climb', 'goal'].forEach(k => {
     const p = c[k]; if (!p) return;
     const m = CP_META[k];
-    L.circle([p.lat, p.lng], { radius: c.radius || 20, color: m.color, weight: 1, fillColor: m.color, fillOpacity: 0.15 }).addTo(layer);
-    L.circleMarker([p.lat, p.lng], { radius: 7, color: '#000', weight: 2, fillColor: m.color, fillOpacity: 1 })
-      .bindTooltip(m.label, { direction: 'top', offset: [0, -6] }).addTo(layer);
+    L.circle([p.lat, p.lng], { radius: c.radius || 20, color: m.color, weight: 1.5, opacity: 0.7, dashArray: '4 5', fillColor: m.color, fillOpacity: 0.08, interactive: false }).addTo(layer);
+    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'cp', html: `<span style="--c:${m.color}">${m.short}</span>`, iconSize: [26, 26] }), title: m.label }).addTo(layer);
   });
 }
 
 let runMap, runCourseLayer, trackLine, posMarker, accCircle, follow = true, firstFix = true;
 let courseMap, courseLayer, courseMe, pickMode = null;
-let detailMap, detailLayer, detailId = null;
+let detailMap, detailLayer, detailRepLayer, detailId = null, detailSel = null;
+function detailRep(s) {
+  if (detailSel != null && s.items[detailSel]) return detailSel;
+  if (s.type === 'lap' && s.items.length) { let b = 0; s.items.forEach((it, i) => { if (it.totalMs < s.items[b].totalMs) b = i; }); return b; }
+  return 0;
+}
+function showDetailRep(s, idx) {
+  detailSel = idx;
+  detailRepLayer.clearLayers();
+  s.items.forEach((it, i) => {
+    if (i === idx || !(it.track || []).length) return;
+    L.polyline(it.track.map(p => [p[0], p[1]]), { color: '#ffffff', weight: 3, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(detailRepLayer);
+  });
+  const it = s.items[idx];
+  if (it && (it.track || []).length > 1) drawPacedTrack(detailRepLayer, it.track, { weight: 6 });
+  document.querySelectorAll('#detailBody tr[data-rep]').forEach(tr => tr.classList.toggle('sel', +tr.dataset.rep === idx));
+}
 
 function initMaps() {
   runMap = makeMap('runMap');
   runCourseLayer = L.layerGroup().addTo(runMap);
-  trackLine = L.polyline([], { color: '#ff6a1a', weight: 6, opacity: 0.9, lineJoin: 'round' }).addTo(runMap);
-  accCircle = L.circle([0, 0], { radius: 1, color: '#0a84ff', weight: 0, fillOpacity: 0.12 });
-  posMarker = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 3, fillColor: '#0a84ff', fillOpacity: 1 });
+  trackLine = new RouteLine(runMap, { weight: 6 });
+  accCircle = L.circle([0, 0], { radius: 1, color: '#0a84ff', weight: 0, fillOpacity: 0.12, interactive: false });
+  posMarker = L.marker([0, 0], { icon: L.divIcon({ className: 'me', html: '<i></i>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 1000 });
   runMap.on('dragstart', () => { follow = false; });
   drawCourse(runCourseLayer, activeCourse());
 }
@@ -652,6 +728,7 @@ function renderHistory() {
 function openDetail(id) {
   const s = store.data.sessions.find(x => x.id === id);
   if (!s) return;
+  if (detailId !== id) detailSel = null;
   detailId = id;
   $('#detail').classList.remove('hidden');
   $('#detailTitle').textContent = `${fmtDate(s.date)}　${s.type === 'lap' ? '周回リピート' : '試合模擬'}`;
@@ -661,11 +738,10 @@ function openDetail(id) {
     detailLayer.clearLayers();
     if (s.course) { const cl = L.layerGroup().addTo(detailLayer); drawCourse(cl, s.course); }
     const bounds = [];
-    s.items.forEach((it, i) => {
-      const ll = (it.track || []).map(p => [p[0], p[1]]);
-      if (ll.length > 1) { L.polyline(ll, { color: TRACK_COLORS[i % TRACK_COLORS.length], weight: 5, opacity: 0.85 }).addTo(detailLayer); bounds.push(...ll); }
-    });
-    if (bounds.length) detailMap.fitBounds(bounds, { padding: [24, 24] });
+    s.items.forEach(it => (it.track || []).forEach(p => bounds.push([p[0], p[1]])));
+    detailRepLayer = L.layerGroup().addTo(detailLayer);
+    showDetailRep(s, detailRep(s));
+    if (bounds.length) detailMap.fitBounds(bounds, { padding: [28, 28] });
   }, 60);
 
   let html = '';
@@ -675,7 +751,7 @@ function openDetail(id) {
     const bestClimb = climbs.length ? Math.min(...climbs) : null;
     html += `<table><tr><th>本数</th><th>タイム</th><th>上り</th><th>後半</th><th>距離</th><th>ペース</th></tr>`;
     s.items.forEach((it, i) => {
-      html += `<tr><td><span class="swatch" style="background:${TRACK_COLORS[i % TRACK_COLORS.length]}"></span>${i + 1}本目${it.manual ? '<small>（手動）</small>' : ''}</td>
+      html += `<tr data-rep="${i}"><td><span class="swatch"></span>${i + 1}本目${it.manual ? '<small>（手動）</small>' : ''}</td>
         <td class="${it.totalMs === best ? 'best' : ''}">${fmtTime(it.totalMs)}</td>
         <td class="${it.climbMs != null && it.climbMs === bestClimb ? 'best' : ''}">${it.climbMs != null ? fmtTime(it.climbMs) : '--'}</td>
         <td>${it.secondMs != null ? fmtTime(it.secondMs) : '--'}</td>
@@ -689,11 +765,14 @@ function openDetail(id) {
   } else {
     html += `<table><tr><th>セット</th><th>1R</th><th>2R</th><th>2R ÷ 1R</th></tr>`;
     s.items.forEach((it, i) => {
-      html += `<tr><td><span class="swatch" style="background:${TRACK_COLORS[i % TRACK_COLORS.length]}"></span>${i + 1}セット目</td><td>${it.r1} m</td><td>${it.r2} m</td><td>${pct(it.r2, it.r1)}</td></tr>`;
+      html += `<tr data-rep="${i}"><td><span class="swatch"></span>${i + 1}セット目</td><td>${it.r1} m</td><td>${it.r2} m</td><td>${pct(it.r2, it.r1)}</td></tr>`;
     });
     html += '</table><p class="note">「2R ÷ 1R」が100%に近いほど、2Rで失速していない目安になります。GPSの誤差があるため、数mの差は誤差の範囲として見てください。</p>';
   }
+  html = `<p class="note tapnote">行をタップすると、その${s.type === 'lap' ? '本' : 'セット'}のルートを地図に表示します</p>` + html;
   $('#detailBody').innerHTML = html;
+  $('#detailBody').onclick = (e) => { const tr = e.target.closest('tr[data-rep]'); if (tr) showDetailRep(s, +tr.dataset.rep); };
+  document.querySelectorAll('#detailBody tr[data-rep]').forEach(tr => tr.classList.toggle('sel', +tr.dataset.rep === detailRep(s)));
 }
 
 /* ---------- コース設定 ---------- */
@@ -724,7 +803,7 @@ function initCourseView() {
   if (courseMap) { courseMap.invalidateSize(); renderCourse(); return; }
   courseMap = makeMap('courseMap');
   courseLayer = L.layerGroup().addTo(courseMap);
-  courseMe = L.circleMarker([0, 0], { radius: 6, color: '#fff', weight: 2, fillColor: '#0a84ff', fillOpacity: 1 });
+  courseMe = L.marker([0, 0], { icon: L.divIcon({ className: 'me', html: '<i></i>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 1000 });
   const c = store.data.course;
   const pts = ['start', 'climb', 'goal'].map(k => c[k]).filter(Boolean);
   if (pts.length) courseMap.fitBounds(pts.map(p => [p.lat, p.lng]), { padding: [60, 60], maxZoom: 17 });

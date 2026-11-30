@@ -264,7 +264,7 @@ export class ExerciseViewer {
       for (const s of ['l', 'r']) {
         const sign = s === 'l' ? 1 : -1;
         const db = makeDumbbell();
-        db.position.set(sign * 0.785, 1.428, -0.062);
+        db.position.set(sign * 0.818, 1.425, -0.058);
         this.scene.add(db); this.rig.b['hand_' + s].attach(db); this.props.push(db);
       }
     }
