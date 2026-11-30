@@ -65,26 +65,26 @@ function holdBall(rig, B, left, f, reach = 0.4) {
 export const EXERCISES = {
   // ───────────────────────── 脚・体幹（試合直結）─────────────────────────
   rdl: {
-    id: 'rdl', name: 'ルーマニアンデッドリフト', en: 'Romanian Deadlift (RDL)', equip: 'バーベル', category: '脚・お尻', priority: '試合直結（蹴りの土台）',
+    id: 'rdl', name: 'ルーマニアンデッドリフト', en: 'Dumbbell Romanian Deadlift', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（蹴りの土台）',
     primary: ['ham', 'glute'], secondary: ['erector', 'forearm'],
-    props: [{ type: 'barbell' }],
+    props: [{ type: 'dumbbells' }],
     tempo: { up: 1.2, top: 0.4, down: 2.4, bottom: 0.35 },
     effort: { up: 1, top: 0.45, down: 0.85, bottom: 0.9 },
     phases: { up: 'お尻を前へ押して立つ', top: '直立・お尻を締める', down: 'お尻を後ろへ引く', bottom: 'ハムが張ったら切り返す' },
     tempoText: '下ろし 2〜3秒 → 張ったら切り返し → 立つ 1秒',
-    last: { text: '目安：40kg × 8回 × 3セット', kg: 40, reps: 8, sets: 3 },
+    last: { text: '目安：片手14kg × 8回 × 3セット', kg: 14, reps: 8, sets: 3 },
     target: '太ももの裏（ハムストリング）とお尻。蹴りで股関節を伸ばす力と、ハムの肉離れ予防',
     steps: [
-      '足は腰幅。バーは太ももの前、手は肩幅で順手',
+      '足は腰幅。ダンベルを両手に持ち、太ももの前に下げる（手のひらは体側）',
       '膝は軽く緩めて、その角度のまま固定',
-      'お尻を真後ろへ引き、バーを太もも〜すねに沿わせて下ろす',
+      'お尻を真後ろへ引き、ダンベルを太もも〜すねに沿わせて下ろす',
       '背中は真っ直ぐのまま。ハムが張ったところ（すね中ほどが目安）で止める',
       'お尻を前へ押し出すように立ち上がり、トップでお尻を締める',
     ],
     mistakes: [
       { bad: '背中が丸まる', fix: '胸を軽く張って、下ろす深さを浅くする' },
       { bad: 'スクワットのように膝が前に出る', fix: '動くのは股関節だけ。膝の角度は最初で固定' },
-      { bad: 'バーが体から離れる', fix: '脚をなでるように、バーを体に沿わせる' },
+      { bad: 'ダンベルが体から離れる', fix: '脚をなでるように、ダンベルを体の近くに保つ' },
       { bad: 'トップで腰を反らす', fix: '立ち切ったらお尻を締めて止める。反らさない' },
     ],
     cam: { ty: 0.85, dist: 1.0, view: 'side' },
@@ -94,7 +94,7 @@ export const EXERCISES = {
       trunk(rig, h, 0, { pelvis: [0.62, 0], s1: [0.16, 0], s2: [0.12, 0], s3: [0.1, 0] });
       rig.rotW('neck_01', AX.X, -h * 0.28 * DEG);
       for (const [s, k] of SIDES) plant(rig, s, k * 0.13, -0.07, { yaw: 5, pole: V(0.05 * k, 0, 1) });
-      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.02, drop: 0.455, dz: 0.01, palm: V(0, 0, -1), pole: V(k * 0.4, 0, -1) }); grip(rig, s, k); }
+      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: -0.01, drop: 0.455, dz: lerp(0.02, 0.12, p), palm: V(0, 0, -1), pole: V(k * 0.4, 0, -1) }); grip(rig, s, k); }
     },
   },
 
@@ -126,8 +126,8 @@ export const EXERCISES = {
       rig.setRoot(V(0, lerp(0.56, 0.80, p), lerp(-0.09, -0.12, p)));
       trunk(rig, lerp(16, 8, p), 0, { pelvis: [0.6, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0, 0] });
       plant(rig, 'l', 0.14, 0.30, { yaw: 4, pole: V(0.1, 0, 1) });
-      rig.legIK('r', V(-0.14, 0.53, -0.66), V(0, -1, 0.25), V(0, -0.35, -1));
-      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.05, drop: 0.46, dz: 0.03 }); grip(rig, s, k); }
+      rig.legIK('r', V(-0.14, 0.565, -0.66), V(0, -1, 0.25), V(0, -0.12, -1));
+      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.09, drop: 0.46, dz: 0.0 }); grip(rig, s, k); }
     },
   },
 
@@ -164,7 +164,7 @@ export const EXERCISES = {
       trunk(rig, h, 0, { pelvis: [0.55, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0.05, 0] });
       rig.rotW('neck_01', AX.X, -h * 0.4 * DEG);
       for (const [s, k] of SIDES) {
-        plant(rig, s, k * 0.17, -0.07, { yaw: 10, y: ANKLE_Y + heel * 0.075, dir: footPointed(k * 10, heel), pole: V(0.35 * k, 0, 1) });
+        plant(rig, s, k * 0.17, -0.07, { yaw: 10, y: ANKLE_Y + heel * 0.11, dir: footPointed(k * 10, heel), pole: V(0.35 * k, 0, 1) });
       }
       // 腕振り：体の横に下ろした状態から、後ろ(-)〜前上(+)へ振る
       const th = lerp(-50, 150, p) * DEG;
@@ -225,8 +225,10 @@ export const EXERCISES = {
         const mid = V(0, 0.90, 0.24);
         pel = u < 0.5 ? lv(ST_B, mid, k1) : lv(mid, ST_F, k2);
         const fr = V(-0.13, ANKLE_Y, 0.02), fl = V(0.13, ANKLE_Y, 0);
-        aR = lv(top(-1), fr, k1).add(V(0, 0.07 * Math.sin(Math.PI * k1), 0)); tipR = 0.5 * Math.sin(Math.PI * k1);
-        aL = u < 0.5 ? top(1) : lv(top(1), fl, k2).add(V(0, 0.07 * Math.sin(Math.PI * k2), 0)); tipL = u < 0.5 ? 0 : 0.5 * Math.sin(Math.PI * k2);
+        // 台の上で後ろへ引いてから下ろす（台の角を足が突き抜けないように）
+        const stepDown = (from, to, k) => V(from.x, lerp(from.y, to.y, sm(0.5, 1, k)) + 0.06 * Math.sin(Math.PI * Math.min(1, k * 1.6)), lerp(from.z, to.z, sm(0, 0.5, k)));
+        aR = stepDown(top(-1), fr, k1); tipR = 0.5 * Math.sin(Math.PI * k1);
+        aL = u < 0.5 ? top(1) : stepDown(top(1), fl, k2); tipL = u < 0.5 ? 0 : 0.5 * Math.sin(Math.PI * k2);
         pitch = u < 0.5 ? lerp(3, 18, k1) : lerp(18, 3, k2); arm = 6;
       }
       rig.setRoot(pel);
@@ -276,7 +278,7 @@ export const EXERCISES = {
       const pivot = sm(0.55, 1, p);
       const kneePole = (k) => V(0.3 * k, 0, 1).applyAxisAngle(AX.Y, Yr * 0.45);
       plant(rig, 'l', 0.31, -0.03, { yaw: 15, pole: kneePole(1) });
-      plant(rig, 'r', -0.31, -0.03 - pivot * 0.03, { yaw: lerp(12, 55, pivot), y: ANKLE_Y + pivot * 0.06, dir: footPointed(-lerp(12, 55, pivot), pivot * 0.7), pole: kneePole(-1) });
+      plant(rig, 'r', -0.31, -0.03 - pivot * 0.03, { yaw: lerp(12, 55, pivot), y: ANKLE_Y + pivot * 0.1, dir: footPointed(-lerp(12, 55, pivot), pivot * 0.7), pole: kneePole(-1) });
       if (ph.key === 'top') rig.ballAway = Math.sin(Math.PI * ph.u);
       const f = V(Math.sin(Yr), 0, Math.cos(Yr)), left = V(Math.cos(Yr), 0, -Math.sin(Yr));
       const B = V(lerp(-0.05, 0.06, p), lerp(1.0, 1.25, p), -0.03).add(f.clone().multiplyScalar(lerp(0.3, 0.6, p)));
@@ -310,7 +312,7 @@ export const EXERCISES = {
     cam: { ty: 0.5, dist: 0.9, view: 'diag', off: V(1.2, 1.9, 3.2) },
     pose(rig, p) {
       const a = lerp(-42, 42, p);
-      rig.setRoot(V(0, 0.19, -0.06));
+      rig.setRoot(V(0, 0.19, -0.09));
       rig.rotWQ('pelvis', Q(AX.Y, a * 0.12 * DEG).multiply(Q(AX.X, -30 * DEG)));
       for (const b of ['spine_01', 'spine_02', 'spine_03']) rig.rotWQ(b, Q(AX.X, (b === 'spine_01' ? -6 : 0) * DEG).multiply(Q(AX.Y, a * 0.29 * DEG)));
       rig.rotWQ('neck_01', Q(AX.X, 20 * DEG).multiply(Q(AX.Y, -a * 0.15 * DEG)));
@@ -318,7 +320,7 @@ export const EXERCISES = {
       const cq = rig.cum('spine_03');
       const f = V(0, 0, 1).applyQuaternion(cq), left = V(1, 0, 0).applyQuaternion(cq);
       const s = Math.abs(a) / 42;
-      const B = rig.wpos('spine_03').add(f.clone().multiplyScalar(0.36)).add(V(0, -0.13 - 0.12 * s * s, 0));
+      const B = rig.wpos('spine_03').add(f.clone().multiplyScalar(0.43)).add(V(0, -0.13 - 0.12 * s * s, 0));
       holdBall(rig, B, left, f);
     },
   },
@@ -364,18 +366,18 @@ export const EXERCISES = {
   },
   // ───────────────────────── 脚（ジム）─────────────────────────
   squat: {
-    id: 'squat', name: 'バーベルスクワット', en: 'Barbell Back Squat', equip: 'バーベル', category: '脚・お尻', priority: '試合直結（脚の土台）',
+    id: 'squat', name: 'ダンベルスクワット', en: 'Dumbbell Squat', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（脚の土台）',
     primary: ['quad', 'glute'], secondary: ['adductor', 'ham', 'erector'],
-    props: [{ type: 'barbell' }],
+    props: [{ type: 'dumbbells' }],
     tempo: { up: 1.1, top: 0.45, down: 2.0, bottom: 0.3 },
     effort: { up: 1, top: 0.35, down: 0.8, bottom: 0.95 },
     phases: { up: '足裏全体で床を押して立つ', top: '直立・息を整える', down: 'お尻を引きながらしゃがむ', bottom: '太ももが床と平行' },
     tempoText: '下ろし 2秒 → 切り返し → 立つ 1秒',
-    last: { text: '目安：50kg × 8回 × 3セット', kg: 50, reps: 8, sets: 3 },
+    last: { text: '目安：片手12kg × 8回 × 3セット', kg: 12, reps: 8, sets: 3 },
     target: '太もも前とお尻。下半身の土台＝踏ん張り・蹴りの安定とラウンド終盤の脚',
     steps: [
-      'バーは首の付け根ではなく、肩の上の盛り上がった筋肉（僧帽筋）に乗せる',
-      '足は肩幅、つま先は少し外。手はバーを握って肩甲骨を寄せる',
+      'ダンベルを両手に持ち、肩の前に乗せるように構える（手のひらは内側、肘は前下）',
+      '足は肩幅、つま先は少し外。胸を張って肩甲骨を軽く寄せる',
       '息を吸ってお腹を固め、お尻を少し後ろへ引きながらしゃがむ',
       '太ももが床と平行になるまで。膝はつま先の方向へ',
       '足裏全体で床を押して立ち上がる。立ち切ってから息を吐く',
@@ -393,13 +395,12 @@ export const EXERCISES = {
       trunk(rig, h, 0, { pelvis: [0.55, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0.05, 0] });
       rig.rotW('neck_01', AX.X, -h * 0.5 * DEG);
       for (const [s, k] of SIDES) plant(rig, s, k * 0.19, -0.06, { yaw: 18, pole: V(0.45 * k, 0, 1) });
+      // ダンベルを肩にかつぐ（膝と当たらない持ち方）
       const cq = rig.cum('spine_03');
       const f = V(0, 0, 1).applyQuaternion(cq), up = V(0, 1, 0).applyQuaternion(cq), left = V(1, 0, 0).applyQuaternion(cq);
-      const bar = rig.wpos('neck_01').add(f.clone().multiplyScalar(-0.1)).add(up.clone().multiplyScalar(-0.03));
-      rig.barPos = bar; rig.barDir = left;
       for (const [s, k] of SIDES) {
-        const w = bar.clone().add(left.clone().multiplyScalar(k * 0.4)).add(up.clone().multiplyScalar(-0.07)).add(f.clone().multiplyScalar(0.03));
-        rig.armIK(s, w, up.clone().multiplyScalar(-1).add(f.clone().multiplyScalar(-0.4)), f);
+        const w = rig.wpos('upperarm_' + s).add(f.clone().multiplyScalar(0.13)).add(up.clone().multiplyScalar(0.05)).add(left.clone().multiplyScalar(-k * 0.02));
+        rig.armIK(s, w, up.clone().multiplyScalar(-1).add(f.clone().multiplyScalar(0.5)).add(left.clone().multiplyScalar(k * 0.4)), left.clone().multiplyScalar(-k));
         grip(rig, s, k);
       }
     },
@@ -438,8 +439,8 @@ export const EXERCISES = {
       trunk(rig, lerp(6, 3, p), 0, { pelvis: [0.6, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0, 0] });
       plant(rig, 'l', 0.13, z, { yaw: 4, y: ANKLE_Y + 0.07 * Math.sin(Math.PI * step), pole: V(0.1, 0, 1) });
       const heel = 1 - sm(0.45, 0.9, p);
-      plant(rig, 'r', -0.13, -0.05, { yaw: 4, y: ANKLE_Y + heel * 0.06, dir: footPointed(-4, heel * 0.6), pole: V(-0.05, -0.6, 1) });
-      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.05, drop: 0.46, dz: 0.03 }); grip(rig, s, k); }
+      plant(rig, 'r', -0.13, -0.05, { yaw: 4, y: ANKLE_Y + heel * 0.085, dir: footPointed(-4, heel * 0.6), pole: V(-0.05, -0.6, 1) });
+      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.085, drop: 0.46, dz: 0.0 }); grip(rig, s, k); }
     },
   },
 
@@ -488,27 +489,27 @@ export const EXERCISES = {
 
   // ───────────────────────── 上半身（補強・見た目枠）─────────────────────────
   bench_press: {
-    id: 'bench_press', name: 'ベンチプレス', en: 'Barbell Bench Press', equip: 'バーベル ＋ ベンチ', category: '胸', priority: '補強（上半身）',
+    id: 'bench_press', name: 'ダンベルベンチプレス', en: 'Dumbbell Bench Press', equip: 'ダンベル ＋ ベンチ', category: '胸', priority: '補強（上半身）',
     primary: ['pec'], secondary: ['delt_front', 'triceps'],
-    props: [{ type: 'barbell' }, { type: 'bench', x: 0, z: -0.2, w: 0.3, l: 1.15, h: 0.45 }],
+    props: [{ type: 'dumbbells' }, { type: 'bench', x: 0, z: -0.2, w: 0.3, l: 1.15, h: 0.45 }],
     tempo: { up: 1.0, top: 0.35, down: 2.0, bottom: 0.3 },
     effort: { up: 1, top: 0.4, down: 0.8, bottom: 0.95 },
-    phases: { up: '胸からまっすぐ押し上げる', top: '肘を伸ばしきって止める', down: 'みぞおちへゆっくり下ろす', bottom: '胸に軽く触れる' },
-    tempoText: '下ろし 2秒 → 胸に触れる → 押し上げ 1秒',
-    last: { text: '目安：40kg × 8回 × 3セット', kg: 40, reps: 8, sets: 3 },
+    phases: { up: '胸の横からまっすぐ押し上げる', top: '肘を伸ばしきって止める', down: '胸の横へゆっくり下ろす', bottom: '胸がしっかり伸びる' },
+    tempoText: '下ろし 2秒 → 一瞬止める → 押し上げ 1秒',
+    last: { text: '目安：片手14kg × 8回 × 3セット', kg: 14, reps: 8, sets: 3 },
     target: '胸（大胸筋）。押す力の土台。補強として週1回で十分',
     steps: [
-      'ベンチに仰向け。目の真上にバーが来る位置',
+      'ダンベルを太ももに乗せて座り、膝で押し上げながら仰向けになる',
       '肩甲骨を寄せて下げ、足裏は床にしっかりつける',
-      '手幅は肩幅の1.5倍くらい。手首を立ててバーを握る',
-      'みぞおち〜乳首の下あたりへ、2秒かけて下ろす',
-      '胸に軽く触れたら、肩の真上へ押し上げる',
+      'ダンベルは胸の横。手のひらは足の方向、手首を立てる',
+      '肘を斜め下へ、胸の横まで2秒かけて下ろす',
+      '胸がしっかり伸びたら、肩の真上へ押し上げる（上でダンベル同士を軽く寄せる）',
     ],
     mistakes: [
       { bad: 'お尻が浮く', fix: 'お尻と肩はベンチにつけたまま' },
       { bad: '肘が真横に開く（肩が痛くなる）', fix: '脇は45°くらいに閉じる' },
-      { bad: '胸でバウンドさせる', fix: '触れたら一瞬止めてから押す' },
-      { bad: '一人で限界まで追い込む', fix: '補助者かセーフティバーを使い、2回余裕を残す' },
+      { bad: '下ろした反動で押し上げる', fix: '下で一瞬止めてから押す' },
+      { bad: '終わりにダンベルを横へ落とす', fix: '胸の上に戻してから太ももへ下ろし、起き上がる。2回余裕を残す' },
     ],
     cam: { ty: 0.72, tz: -0.1, dist: 1.0, view: 'diag', off: V(3.0, 1.3, 0.9) },
     pose(rig, p) {
@@ -517,8 +518,8 @@ export const EXERCISES = {
       rig.rotW('spine_03', AX.X, -6 * DEG);
       rig.rotW('neck_01', AX.X, 8 * DEG);
       for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.32, ANKLE_Y, 0.62), V(0.3 * k, 1, 0.2), footFlat(k * 18));
-      const y = lerp(0.665, 1.0, p), z = lerp(-0.22, -0.3, p);
-      for (const [s, k] of SIDES) { rig.armIK(s, V(k * 0.4, y, z), V(k, -1, 0.2), V(0, 0, 1)); grip(rig, s, k); }
+      const y = lerp(0.70, 1.0, p), z = lerp(-0.2, -0.27, p), x = lerp(0.36, 0.2, p);
+      for (const [s, k] of SIDES) { rig.armIK(s, V(k * x, y, z), V(k, -1, 0.2), V(0, 0, 1)); grip(rig, s, k); }
     },
   },
 
@@ -551,7 +552,7 @@ export const EXERCISES = {
       trunk(rig, lerp(12, 6, p), 0, { pelvis: [0.4, 0], s1: [0.3, 0], s2: [0.2, 0], s3: [0.1, 0] });
       for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.14, ANKLE_Y, 0.58), V(0.1 * k, 1, 0.3), footFlat(k * 6));
       for (const [s, k] of SIDES) {
-        rig.armIK(s, V(k * 0.21, 0.48, -0.4), V(0, 0.2, -1), V(0, 0, -1));
+        rig.armIK(s, V(k * 0.21, 0.5, -0.4), V(0, 0.2, -1), V(0, 0, -1));
         rig.aim('hand_' + s, V(0, 0, 1), { rest: V(0, -1, 0), want: V(0, -1, 0) });
         grip(rig, s, k, 0.08);
       }
@@ -562,7 +563,7 @@ export const EXERCISES = {
     id: 'one_arm_row', name: 'ワンハンドロウ', en: 'One-Arm Dumbbell Row', equip: 'ダンベル ＋ ベンチ', category: '背中', priority: '補強（上半身・姿勢）',
     sideNote: '（引く側）',
     primary: ['lats@l', 'trap_mid@l'], secondary: ['delt_rear@l', 'biceps@l'],
-    props: [{ type: 'dumbbell', hand: 'l' }, { type: 'bench', x: -0.16, z: 0.0, w: 0.32, l: 1.2, h: 0.45 }],
+    props: [{ type: 'dumbbell', hand: 'l' }, { type: 'bench', x: -0.16, z: -0.3, w: 0.32, l: 1.2, h: 0.45 }],
     tempo: { up: 1.0, top: 0.4, down: 1.8, bottom: 0.4 },
     phases: { up: '肘を腰の方へ引き上げる', top: '肩甲骨を寄せて止める', down: 'ゆっくり伸ばす', bottom: '背中を伸ばしきる' },
     tempoText: '引く 1秒 → 止め → 下ろし 2秒（左右それぞれ）',
@@ -589,11 +590,11 @@ export const EXERCISES = {
       rig.rotW('neck_01', AX.X, -28 * DEG);
       rig.legIK('r', V(-0.16, 0.53, -0.66), V(0, -1, 0.6), V(0, -0.3, -1));
       plant(rig, 'l', 0.26, -0.12, { yaw: 8, pole: V(0.2, 0, 1) });
-      rig.armIK('r', V(-0.19, 0.49, 0.3), V(-0.3, 0, -1), V(0, 0, -1));
+      rig.armIK('r', V(-0.19, 0.49, 0.24), V(-0.3, 0, -1), V(0, 0, -1));
       rig.aim('hand_r', V(0, 0, 1), { rest: V(0, -1, 0), want: V(0, -1, 0) });
       grip(rig, 'r', -1, 0.08);
       const sh = rig.wpos('upperarm_l');
-      const w = sh.clone().add(V(lerp(0.03, 0.02, p), lerp(-0.45, -0.08, p), lerp(0.02, -0.3, p)));
+      const w = sh.clone().add(V(lerp(0.07, 0.03, p), lerp(-0.45, -0.08, p), lerp(0.04, -0.3, p)));
       rig.armIK('l', w, V(0.15, 1, -0.4), V(-1, 0, 0));
       grip(rig, 'l', 1);
     },
@@ -625,8 +626,8 @@ export const EXERCISES = {
       rig.rotW('spine_01', AX.X, 2 * DEG); breathe(rig, t); standSoft(rig, 6);
       const th = lerp(8, 140, p) * DEG;
       for (const [s, k] of SIDES) {
-        rig.aim('upperarm_' + s, V(k * 0.1, -1, 0.04));
-        rig.aim('lowerarm_' + s, V(k * 0.06, -Math.cos(th), Math.sin(th)), { rest: V(0, -1, 0), want: V(0, Math.sin(th), Math.cos(th)) });
+        rig.aim('upperarm_' + s, V(k * 0.16, -1, 0.06));
+        rig.aim('lowerarm_' + s, V(k * 0.1, -Math.cos(th), Math.sin(th)), { rest: V(0, -1, 0), want: V(0, Math.sin(th), Math.cos(th)) });
         grip(rig, s, k);
       }
     },
@@ -690,7 +691,7 @@ export const EXERCISES = {
     ],
     pose(rig, p, t) {
       rig.rotW('spine_01', AX.X, 3 * DEG); breathe(rig, t); standSoft(rig, 6);
-      const th = lerp(8, 88, p) * DEG, th2 = th + 10 * DEG;
+      const th = lerp(14, 88, p) * DEG, th2 = th + 10 * DEG;
       for (const [s, k] of SIDES) {
         rig.aim('upperarm_' + s, V(k * 0.1, -Math.cos(th), Math.sin(th)));
         rig.aim('lowerarm_' + s, V(k * 0.06, -Math.cos(th2), Math.sin(th2)), { rest: V(0, -1, 0), want: V(0, -Math.sin(th2), -Math.cos(th2)) });
