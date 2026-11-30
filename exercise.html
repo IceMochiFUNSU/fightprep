@@ -11,8 +11,8 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./viewer3d.js": "./viewer3d.js?v=0.4.4",
-  "./exercises.js": "./exercises.js?v=0.4.4"
+  "./viewer3d.js": "./viewer3d.js?v=0.5.0",
+  "./exercises.js": "./exercises.js?v=0.5.0"
 } }
 </script>
 <style>
@@ -143,7 +143,7 @@ if (!ex) {
   const fight = ORDER.filter(k => EXERCISES[k].priority.startsWith('試合直結'));
   const look = ORDER.filter(k => !fight.includes(k));
   $('#grid').innerHTML = `<div class="gh">試合直結（脚・体幹）</div>` + fight.map(k => card(EXERCISES[k])).join('')
-    + `<div class="gh">見た目枠・上半身</div>` + look.map(k => card(EXERCISES[k])).join('')
+    + `<div class="gh">補強・見た目枠</div>` + look.map(k => card(EXERCISES[k])).join('')
     + COMING.map(c => `<div class="card soon"><div class="k">${esc(c.category)}</div><div class="n">${esc(c.name)}</div><span class="tag">準備中</span></div>`).join('');
   throw new Error('list-mode');
 }

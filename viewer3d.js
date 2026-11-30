@@ -96,7 +96,7 @@ class Rig {
   }
   reset() {
     for (const k in this.b) this.b[k].quaternion.copy(this.b[k].userData.rest);
-    this.q = {}; this.root = null; this.lift = 0; this.ballAway = 0; this.ballOffset = null; this.ballPos = null;
+    this.q = {}; this.root = null; this.lift = 0; this.ballAway = 0; this.ballOffset = null; this.ballPos = null; this.barPos = null; this.barDir = null;
   }
   rotW(name, axis, angle) { this.rotWQ(name, Q(axis, angle)); }
   rotWQ(name, q) { if (!this.b[name]) return; this.q[name] = q.clone().multiply(this.q[name] || new THREE.Quaternion()); }
@@ -454,8 +454,13 @@ export class ExerciseViewer {
     for (const pr of this.props || []) {
       if (pr.type === 'barbell') {
         const L = this._gripWorld('l'), R = this._gripWorld('r');
-        pr.obj.position.copy(L).add(R).multiplyScalar(0.5);
-        pr.obj.quaternion.setFromUnitVectors(V(0, 1, 0), L.sub(R).normalize());
+        if (this.rig.barPos) {
+          pr.obj.position.copy(this.rig.barPos).add(V(0, this.rig.lift || 0, 0));
+          pr.obj.quaternion.setFromUnitVectors(V(0, 1, 0), (this.rig.barDir || L.sub(R)).clone().normalize());
+        } else {
+          pr.obj.position.copy(L).add(R).multiplyScalar(0.5);
+          pr.obj.quaternion.setFromUnitVectors(V(0, 1, 0), L.sub(R).normalize());
+        }
       } else if (pr.type === 'mball') {
         const L = this._gripWorld('l'), R = this._gripWorld('r');
         const c = this.rig.ballPos ? this.rig.ballPos.clone().add(V(0, this.rig.lift || 0, 0)) : L.clone().add(R).multiplyScalar(0.5);

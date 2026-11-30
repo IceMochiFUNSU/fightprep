@@ -5,7 +5,7 @@
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.4.0（試作）';
+const APP_VERSION = '0.5.0（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [

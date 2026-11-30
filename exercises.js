@@ -362,12 +362,345 @@ export const EXERCISES = {
       standSoft(rig, 7);
     },
   },
+  // ───────────────────────── 脚（ジム）─────────────────────────
+  squat: {
+    id: 'squat', name: 'バーベルスクワット', en: 'Barbell Back Squat', equip: 'バーベル', category: '脚・お尻', priority: '試合直結（脚の土台）',
+    primary: ['quad', 'glute'], secondary: ['adductor', 'ham', 'erector'],
+    props: [{ type: 'barbell' }],
+    tempo: { up: 1.1, top: 0.45, down: 2.0, bottom: 0.3 },
+    effort: { up: 1, top: 0.35, down: 0.8, bottom: 0.95 },
+    phases: { up: '足裏全体で床を押して立つ', top: '直立・息を整える', down: 'お尻を引きながらしゃがむ', bottom: '太ももが床と平行' },
+    tempoText: '下ろし 2秒 → 切り返し → 立つ 1秒',
+    last: { text: '目安：50kg × 8回 × 3セット', kg: 50, reps: 8, sets: 3 },
+    target: '太もも前とお尻。下半身の土台＝踏ん張り・蹴りの安定とラウンド終盤の脚',
+    steps: [
+      'バーは首の付け根ではなく、肩の上の盛り上がった筋肉（僧帽筋）に乗せる',
+      '足は肩幅、つま先は少し外。手はバーを握って肩甲骨を寄せる',
+      '息を吸ってお腹を固め、お尻を少し後ろへ引きながらしゃがむ',
+      '太ももが床と平行になるまで。膝はつま先の方向へ',
+      '足裏全体で床を押して立ち上がる。立ち切ってから息を吐く',
+    ],
+    mistakes: [
+      { bad: '膝が内側に入る', fix: '膝をつま先の方向へ押し出す意識' },
+      { bad: 'かかとが浮く', fix: '体重は足裏の真ん中〜かかと。しゃがみを浅くしてもOK' },
+      { bad: '腰が丸まる（ボトムで尻が巻き込む）', fix: '丸まる手前の深さで止める' },
+      { bad: '立つときにお尻だけ先に上がる', fix: '胸とお尻を同時に上げる' },
+    ],
+    cam: { ty: 0.95, dist: 1.05, view: 'diag' },
+    pose(rig, p) {
+      const h = lerp(38, 3, p);
+      rig.setRoot(V(0, lerp(0.56, 0.94, p), lerp(-0.2, -0.05, p)));
+      trunk(rig, h, 0, { pelvis: [0.55, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0.05, 0] });
+      rig.rotW('neck_01', AX.X, -h * 0.5 * DEG);
+      for (const [s, k] of SIDES) plant(rig, s, k * 0.19, -0.06, { yaw: 18, pole: V(0.45 * k, 0, 1) });
+      const cq = rig.cum('spine_03');
+      const f = V(0, 0, 1).applyQuaternion(cq), up = V(0, 1, 0).applyQuaternion(cq), left = V(1, 0, 0).applyQuaternion(cq);
+      const bar = rig.wpos('neck_01').add(f.clone().multiplyScalar(-0.1)).add(up.clone().multiplyScalar(-0.03));
+      rig.barPos = bar; rig.barDir = left;
+      for (const [s, k] of SIDES) {
+        const w = bar.clone().add(left.clone().multiplyScalar(k * 0.4)).add(up.clone().multiplyScalar(-0.07)).add(f.clone().multiplyScalar(0.03));
+        rig.armIK(s, w, up.clone().multiplyScalar(-1).add(f.clone().multiplyScalar(-0.4)), f);
+        grip(rig, s, k);
+      }
+    },
+  },
+
+  lunge: {
+    id: 'lunge', name: 'フロントランジ', en: 'Dumbbell Forward Lunge', equip: 'ダンベル', category: '脚・お尻', priority: '試合直結（踏み込み）',
+    sideNote: '（前脚）',
+    primary: ['quad@l', 'glute@l'], secondary: ['ham@l', 'adductor@l'],
+    props: [{ type: 'dumbbells' }],
+    tempo: { down: 1.7, bottom: 0.3, up: 1.0, top: 0.5 },
+    effort: { up: 1, top: 0.3, down: 0.8, bottom: 0.9 },
+    phases: { down: '前に踏み出して真下へ沈む', bottom: '後ろ膝が床の手前', up: '前足で床を押して戻る', top: '直立（左右交互）' },
+    tempoText: '踏み出して 2秒で沈む → 1秒で戻る（左右交互）',
+    last: { text: '目安：8kg × 左右10回 × 3セット', kg: 8, reps: 10, sets: 3 },
+    target: '前脚の太もも前とお尻。前に踏み込んで止まる力＝パンチの踏み込みと戻り',
+    steps: [
+      '足は腰幅で直立。ダンベルは体の横',
+      '片足を大きく1歩前へ踏み出す',
+      '上体は真っ直ぐのまま、後ろ膝を床へ向けて真下に沈む',
+      '前足のかかとで床を押して、元の位置へ戻る',
+      '左右交互に行う',
+    ],
+    mistakes: [
+      { bad: '歩幅が狭く、前膝がつま先より大きく前に出る', fix: '歩幅を広げて、すねを立てる' },
+      { bad: '前膝が内側に入る', fix: '膝は人差し指の方向' },
+      { bad: '上体が前に倒れる', fix: '胸を張って、頭の真下にお尻を下ろす' },
+      { bad: '戻るときに後ろ足で蹴る', fix: '前足だけで戻る' },
+    ],
+    cam: { ty: 0.85, tz: 0.15, dist: 1.05, view: 'diag' },
+    pose(rig, p) {
+      const step = sm(0.5, 1, p);                   // 前足の位置（1=揃った状態）
+      const sink = sm(0, 0.6, p);                   // 1=立ち、0=ボトム
+      const z = lerp(0.64, -0.05, step);
+      rig.setRoot(V(0, lerp(0.56, 0.935, sink) - 0.04 * Math.sin(Math.PI * step), lerp(0.2, -0.05, sm(0.25, 1, p))));
+      trunk(rig, lerp(6, 3, p), 0, { pelvis: [0.6, 0], s1: [0.25, 0], s2: [0.15, 0], s3: [0, 0] });
+      plant(rig, 'l', 0.13, z, { yaw: 4, y: ANKLE_Y + 0.07 * Math.sin(Math.PI * step), pole: V(0.1, 0, 1) });
+      const heel = 1 - sm(0.45, 0.9, p);
+      plant(rig, 'r', -0.13, -0.05, { yaw: 4, y: ANKLE_Y + heel * 0.06, dir: footPointed(-4, heel * 0.6), pole: V(-0.05, -0.6, 1) });
+      for (const [s, k] of SIDES) { hang(rig, s, k, { dx: 0.05, drop: 0.46, dz: 0.03 }); grip(rig, s, k); }
+    },
+  },
+
+  // ───────────────────────── 体幹 ─────────────────────────
+  crunch: {
+    id: 'crunch', name: '腹筋（クランチ）', en: 'Crunch', equip: '自重・マット', category: '体幹', priority: '補強（体幹・ボディ打たれ対策）',
+    primary: ['abs'], secondary: ['oblique'],
+    props: [],
+    tempo: { up: 1.0, top: 0.6, down: 1.6, bottom: 0.4 },
+    effort: { up: 1, top: 1, down: 0.7, bottom: 0.3 },
+    phases: { up: 'おへそを覗き込むように丸める', top: '息を吐き切って止める', down: 'ゆっくり戻す', bottom: '頭は床につけきらない' },
+    tempoText: '丸める 1秒 → 止め → 戻す 2秒',
+    last: { text: '目安：15回 × 3セット', kg: 0, reps: 15, sets: 3 },
+    target: 'お腹の前（腹直筋）。ボディへの打撃に耐える腹圧と、体幹の安定',
+    steps: [
+      '仰向けで膝を立て、足裏を床につける',
+      '腕は胸の前で組む（慣れたら耳の横に指先）',
+      '息を吐きながら、背中を丸めて肩甲骨が床から離れるまで起こす',
+      'トップで1秒止める。腰は床につけたまま',
+      '息を吸いながらゆっくり戻し、頭が床につく手前で次へ',
+    ],
+    mistakes: [
+      { bad: '首だけで起き上がる', fix: 'あごと胸の間にこぶし1つ。おへそを見る' },
+      { bad: '反動をつけて上体を起こしきる', fix: '肩甲骨が浮く所まででOK。ゆっくり' },
+      { bad: '腰が反って浮く', fix: '腰を床に押しつけたまま行う' },
+      { bad: '息を止める', fix: '丸めながら吐き切る' },
+    ],
+    cam: { ty: 0.3, dist: 0.85, view: 'diag', off: V(2.3, 1.4, 1.6) },
+    pose(rig, p) {
+      const c = lerp(0, 40, p);
+      rig.setRoot(V(0, 0.14, 0.05));
+      rig.rotW('pelvis', AX.X, (-90 + p * 4) * DEG);
+      rig.rotW('spine_01', AX.X, c * 0.3 * DEG); rig.rotW('spine_02', AX.X, c * 0.35 * DEG); rig.rotW('spine_03', AX.X, c * 0.35 * DEG);
+      rig.rotW('neck_01', AX.X, 12 * DEG);
+      for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.15, ANKLE_Y, 0.46), V(0.15 * k, 1, 0.2), footFlat(k * 4));
+      const cq = rig.cum('spine_03');
+      const f = V(0, 0, 1).applyQuaternion(cq), up = V(0, 1, 0).applyQuaternion(cq);
+      for (const [s, k] of SIDES) {
+        const o = s === 'l' ? 'r' : 'l';
+        const w = rig.wpos('upperarm_' + o).add(f.clone().multiplyScalar(s === 'l' ? 0.13 : 0.17)).add(up.clone().multiplyScalar(s === 'l' ? -0.06 : -0.1));
+        rig.armIK(s, w, up.clone().multiplyScalar(-1).add(f.clone().multiplyScalar(0.6)), f.clone().multiplyScalar(-1));
+        grip(rig, s, k, 0.3);
+      }
+    },
+  },
+
+  // ───────────────────────── 上半身（補強・見た目枠）─────────────────────────
+  bench_press: {
+    id: 'bench_press', name: 'ベンチプレス', en: 'Barbell Bench Press', equip: 'バーベル ＋ ベンチ', category: '胸', priority: '補強（上半身）',
+    primary: ['pec'], secondary: ['delt_front', 'triceps'],
+    props: [{ type: 'barbell' }, { type: 'bench', x: 0, z: -0.2, w: 0.3, l: 1.15, h: 0.45 }],
+    tempo: { up: 1.0, top: 0.35, down: 2.0, bottom: 0.3 },
+    effort: { up: 1, top: 0.4, down: 0.8, bottom: 0.95 },
+    phases: { up: '胸からまっすぐ押し上げる', top: '肘を伸ばしきって止める', down: 'みぞおちへゆっくり下ろす', bottom: '胸に軽く触れる' },
+    tempoText: '下ろし 2秒 → 胸に触れる → 押し上げ 1秒',
+    last: { text: '目安：40kg × 8回 × 3セット', kg: 40, reps: 8, sets: 3 },
+    target: '胸（大胸筋）。押す力の土台。補強として週1回で十分',
+    steps: [
+      'ベンチに仰向け。目の真上にバーが来る位置',
+      '肩甲骨を寄せて下げ、足裏は床にしっかりつける',
+      '手幅は肩幅の1.5倍くらい。手首を立ててバーを握る',
+      'みぞおち〜乳首の下あたりへ、2秒かけて下ろす',
+      '胸に軽く触れたら、肩の真上へ押し上げる',
+    ],
+    mistakes: [
+      { bad: 'お尻が浮く', fix: 'お尻と肩はベンチにつけたまま' },
+      { bad: '肘が真横に開く（肩が痛くなる）', fix: '脇は45°くらいに閉じる' },
+      { bad: '胸でバウンドさせる', fix: '触れたら一瞬止めてから押す' },
+      { bad: '一人で限界まで追い込む', fix: '補助者かセーフティバーを使い、2回余裕を残す' },
+    ],
+    cam: { ty: 0.7, tz: -0.15, dist: 0.95, view: 'diag', off: V(2.2, 1.5, 1.6) },
+    pose(rig, p) {
+      rig.setRoot(V(0, 0.585, 0.15));
+      rig.rotW('pelvis', AX.X, -90 * DEG);
+      rig.rotW('spine_03', AX.X, -6 * DEG);
+      rig.rotW('neck_01', AX.X, 8 * DEG);
+      for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.32, ANKLE_Y, 0.62), V(0.3 * k, 1, 0.2), footFlat(k * 18));
+      const y = lerp(0.665, 1.0, p), z = lerp(-0.22, -0.3, p);
+      rig.barPos = V(0, y + 0.1, z); rig.barDir = V(1, 0, 0);
+      for (const [s, k] of SIDES) { rig.armIK(s, V(k * 0.4, y, z), V(k, -1, 0.2), V(0, 0, 1)); grip(rig, s, k); }
+    },
+  },
+
+  bench_dips: {
+    id: 'bench_dips', name: 'ベンチディップス', en: 'Bench Dips', equip: 'ベンチ', category: '腕', priority: '補強（上半身）',
+    primary: ['triceps'], secondary: ['delt_front', 'pec'],
+    anchorBone: 'upperarm_l',
+    props: [{ type: 'bench', x: 0, z: -0.47, w: 0.32, l: 1.2, h: 0.45, rot: 90 }],
+    tempo: { up: 1.0, top: 0.3, down: 1.8, bottom: 0.3 },
+    phases: { up: '手のひらで押して上がる', top: '肘を伸ばしきる', down: '真下へゆっくり沈む', bottom: '肘が90°' },
+    tempoText: '下ろし 2秒 → 押し上げ 1秒',
+    last: { text: '目安：12回 × 3セット', kg: 0, reps: 12, sets: 3 },
+    target: '二の腕の裏（上腕三頭筋）。パンチを伸ばし切る腕',
+    steps: [
+      'ベンチの端に手をつき、指先は前（お尻の方）へ向ける',
+      'お尻をベンチから出し、膝を曲げて足を前につく',
+      '肘を後ろへ曲げて、お尻を真下に下ろす',
+      '肘が90°になったら、手のひらで押して上がる',
+      '慣れたら脚を伸ばして負荷を上げる',
+    ],
+    mistakes: [
+      { bad: '肘が外に開く', fix: '肘は真後ろへ曲げる' },
+      { bad: '深く下ろしすぎて肩が前に出る', fix: '肘90°で止める' },
+      { bad: 'お尻がベンチから離れすぎる', fix: '背中がベンチをこするくらい近く' },
+      { bad: '脚の力で上がる', fix: '足は添えるだけ。腕で押す' },
+    ],
+    cam: { ty: 0.6, tz: -0.1, dist: 0.9, view: 'diag', off: V(2.6, 1.0, 2.4) },
+    pose(rig, p) {
+      rig.setRoot(V(0, lerp(0.22, 0.43, p), lerp(-0.15, -0.18, p)));
+      trunk(rig, lerp(12, 6, p), 0, { pelvis: [0.4, 0], s1: [0.3, 0], s2: [0.2, 0], s3: [0.1, 0] });
+      for (const [s, k] of SIDES) rig.legIK(s, V(k * 0.14, ANKLE_Y, 0.58), V(0.1 * k, 1, 0.3), footFlat(k * 6));
+      for (const [s, k] of SIDES) {
+        rig.armIK(s, V(k * 0.21, 0.48, -0.4), V(0, 0.2, -1), V(0, 0, -1));
+        rig.aim('hand_' + s, V(0, 0, 1), { rest: V(0, -1, 0), want: V(0, -1, 0) });
+        grip(rig, s, k, 0.08);
+      }
+    },
+  },
+
+  one_arm_row: {
+    id: 'one_arm_row', name: 'ワンハンドロウ', en: 'One-Arm Dumbbell Row', equip: 'ダンベル ＋ ベンチ', category: '背中', priority: '補強（上半身・姿勢）',
+    sideNote: '（引く側）',
+    primary: ['lats@l', 'trap_mid@l'], secondary: ['delt_rear@l', 'biceps@l'],
+    props: [{ type: 'dumbbell', hand: 'l' }, { type: 'bench', x: -0.16, z: 0.0, w: 0.32, l: 1.2, h: 0.45 }],
+    tempo: { up: 1.0, top: 0.4, down: 1.8, bottom: 0.4 },
+    phases: { up: '肘を腰の方へ引き上げる', top: '肩甲骨を寄せて止める', down: 'ゆっくり伸ばす', bottom: '背中を伸ばしきる' },
+    tempoText: '引く 1秒 → 止め → 下ろし 2秒（左右それぞれ）',
+    last: { text: '目安：16kg × 左右10回 × 3セット', kg: 16, reps: 10, sets: 3 },
+    target: '背中（広背筋・僧帽筋 中部）。猫背を防いでガードを保つ姿勢、引き戻す力',
+    steps: [
+      'ベンチに片膝と同じ側の手をつく。背中は床と平行',
+      '反対の手でダンベルを持ち、肩の真下に垂らす',
+      '肘を後ろ・上へ引き、ダンベルを腰の横へ',
+      'トップで肩甲骨を背骨に寄せて1秒止める',
+      '2秒かけて下ろし、背中が伸びるのを感じる',
+    ],
+    mistakes: [
+      { bad: '上体をひねって引く', fix: '胸は床に向けたまま。肩のラインを水平に' },
+      { bad: '手で引く（腕に効く）', fix: '肘で引く。手はフックの代わり' },
+      { bad: '背中が丸まる', fix: '胸を張って、背中を一枚の板にする' },
+      { bad: '肩がすくむ', fix: '肩を耳から遠ざけたまま引く' },
+    ],
+    cam: { ty: 0.75, dist: 1.0, view: 'diag', off: V(2.4, 1.7, 1.2) },
+    pose(rig, p) {
+      rig.setRoot(V(0, 0.93, -0.2));
+      trunk(rig, 84, 0, { pelvis: [0.6, 0], s1: [0.18, 0], s2: [0.12, 0], s3: [0.1, 0] });
+      rig.rotW('spine_03', AX.Y, -p * 6 * DEG);
+      rig.rotW('neck_01', AX.X, -28 * DEG);
+      rig.legIK('r', V(-0.16, 0.53, -0.66), V(0, -1, 0.6), V(0, -0.3, -1));
+      plant(rig, 'l', 0.26, -0.12, { yaw: 8, pole: V(0.2, 0, 1) });
+      rig.armIK('r', V(-0.19, 0.49, 0.3), V(-0.3, 0, -1), V(0, 0, -1));
+      rig.aim('hand_r', V(0, 0, 1), { rest: V(0, -1, 0), want: V(0, -1, 0) });
+      grip(rig, 'r', -1, 0.08);
+      const sh = rig.wpos('upperarm_l');
+      const w = sh.clone().add(V(lerp(0.03, 0.02, p), lerp(-0.45, -0.08, p), lerp(0.02, -0.3, p)));
+      rig.armIK('l', w, V(0.15, 1, -0.4), V(-1, 0, 0));
+      grip(rig, 'l', 1);
+    },
+  },
+
+  arm_curl: {
+    id: 'arm_curl', name: 'アームカール', en: 'Dumbbell Curl', equip: 'ダンベル', category: '腕', priority: '見た目枠（腕）',
+    primary: ['biceps'], secondary: ['forearm', 'delt_front'],
+    anchorBone: 'upperarm_l',
+    props: [{ type: 'dumbbells' }],
+    tempo: { up: 1.0, top: 0.35, down: 1.8, bottom: 0.35 },
+    tempoText: '上げ 1秒 → 止め → 下ろし 2秒',
+    last: { text: '目安：10kg × 10回 × 3セット', kg: 10, reps: 10, sets: 3 },
+    target: '力こぶ（上腕二頭筋）。腕のシルエット',
+    steps: [
+      '足は腰幅。ダンベルを体の横で、手のひらを前に向けて持つ',
+      '肘を脇腹につけ、肘の位置を固定',
+      '小指側から巻き上げるように、肩の前まで持ち上げる',
+      'トップで力こぶを固めて止める',
+      '2秒かけて下ろし、肘を伸ばしきる手前で次へ',
+    ],
+    mistakes: [
+      { bad: '体を反らして反動で上げる', fix: '重量を落とし、上体は動かさない' },
+      { bad: '肘が前に出る', fix: '肘は脇腹の横で固定' },
+      { bad: '下ろすのが速い', fix: '下ろし2秒。ここが一番効く' },
+      { bad: '手首が反る', fix: '手首は真っ直ぐ' },
+    ],
+    pose(rig, p, t) {
+      rig.rotW('spine_01', AX.X, 2 * DEG); breathe(rig, t); standSoft(rig, 6);
+      const th = lerp(8, 140, p) * DEG;
+      for (const [s, k] of SIDES) {
+        rig.aim('upperarm_' + s, V(k * 0.1, -1, 0.04));
+        rig.aim('lowerarm_' + s, V(k * 0.06, -Math.cos(th), Math.sin(th)), { rest: V(0, -1, 0), want: V(0, Math.sin(th), Math.cos(th)) });
+        grip(rig, s, k);
+      }
+    },
+  },
+
+  shoulder_press: {
+    id: 'shoulder_press', name: 'ショルダープレス', en: 'Dumbbell Shoulder Press', equip: 'ダンベル', category: '肩', priority: '見た目枠（肩）',
+    primary: ['delt_front', 'delt_mid'], secondary: ['triceps', 'trap_upper'],
+    anchorBone: 'upperarm_l',
+    props: [{ type: 'dumbbells' }],
+    tempo: { up: 1.0, top: 0.35, down: 1.8, bottom: 0.35 },
+    phases: { up: '真上へ押し上げる', top: '頭の上で止める', down: 'ゆっくり耳の横まで', bottom: '肘は肩の高さ' },
+    tempoText: '押し上げ 1秒 → 下ろし 2秒',
+    last: { text: '目安：10kg × 10回 × 3セット', kg: 10, reps: 10, sets: 3 },
+    target: '肩の前と横（三角筋）。ガードを上げ続ける肩の持久力にもつながる',
+    steps: [
+      '足は腰幅。ダンベルを肩の高さで、手のひらを前に向けて構える',
+      '肘は体の少し前。前腕は床に垂直',
+      'お腹を固めて、ダンベルを頭の真上へ押し上げる',
+      'トップで腕を伸ばしきり、ダンベル同士は軽く近づける程度',
+      '2秒かけて耳の横まで下ろす',
+    ],
+    mistakes: [
+      { bad: '腰を反らして押す', fix: 'お腹とお尻を締め、肋骨を閉じる' },
+      { bad: '肘が真後ろに引ける', fix: '肘は体の少し前（斜め前）に置く' },
+      { bad: '下ろしが浅い', fix: '肘が肩の高さまで下ろす' },
+      { bad: '首がすくむ', fix: '押しながら肩を下げる意識' },
+    ],
+    pose(rig, p, t) {
+      rig.rotW('spine_01', AX.X, -2 * DEG); breathe(rig, t, 0.8); standSoft(rig, 6);
+      for (const [s, k] of SIDES) {
+        const sh = rig.wpos('upperarm_' + s);
+        const w = sh.add(V(k * lerp(0.2, 0.08, p), lerp(0.06, 0.47, p), lerp(0.07, 0.02, p)));
+        rig.armIK(s, w, V(k, -0.7, 0.25), V(0, 0, 1));
+        grip(rig, s, k);
+      }
+    },
+  },
+
+  front_raise: {
+    id: 'front_raise', name: 'フロントレイズ', en: 'Dumbbell Front Raise', equip: 'ダンベル', category: '肩', priority: '見た目枠（肩）',
+    primary: ['delt_front'], secondary: ['delt_mid', 'pec'],
+    anchorBone: 'upperarm_l',
+    props: [{ type: 'dumbbells' }],
+    tempo: { up: 1.0, top: 0.35, down: 1.8, bottom: 0.4 },
+    tempoText: '上げ 1秒 → 止め → 下ろし 2秒',
+    last: { text: '目安：6kg × 10回 × 3セット', kg: 6, reps: 10, sets: 3 },
+    target: '肩の前（三角筋 前部）。肩の厚み',
+    steps: [
+      '足は腰幅。ダンベルを太ももの前で、手のひらを体に向けて持つ',
+      '肘は軽く曲げて固定',
+      '腕を前へ、肩の高さまで上げる',
+      'トップで一瞬止める',
+      '2秒かけて下ろす。反動を使わない',
+    ],
+    mistakes: [
+      { bad: '体を反らして振り上げる', fix: '重量を落とし、上体は動かさない' },
+      { bad: '肩より高く上げる', fix: '肩の高さで止める' },
+      { bad: '肩がすくむ', fix: '肩を下げたまま腕だけ上げる' },
+      { bad: '下ろすのが速い', fix: '下ろし2秒' },
+    ],
+    pose(rig, p, t) {
+      rig.rotW('spine_01', AX.X, 3 * DEG); breathe(rig, t); standSoft(rig, 6);
+      const th = lerp(8, 88, p) * DEG, th2 = th + 10 * DEG;
+      for (const [s, k] of SIDES) {
+        rig.aim('upperarm_' + s, V(k * 0.1, -Math.cos(th), Math.sin(th)));
+        rig.aim('lowerarm_' + s, V(k * 0.06, -Math.cos(th2), Math.sin(th2)), { rest: V(0, -1, 0), want: V(0, -Math.sin(th2), -Math.cos(th2)) });
+        grip(rig, s, k);
+      }
+    },
+  },
 };
 
 // 図鑑の並び順と、まだ3D化していない種目
-export const ORDER = ['rdl', 'bulgarian', 'jump_squat', 'box_jump', 'mb_throw', 'russian_twist', 'side_raise'];
-export const COMING = [
-  { name: 'アームカール', category: '腕' }, { name: 'ショルダープレス', category: '肩' }, { name: 'スクワット', category: '脚' },
-  { name: '腹筋（クランチ）', category: '体幹' }, { name: 'フロントランジ', category: '脚' }, { name: 'ベンチプレス', category: '胸' },
-  { name: 'ベンチディップス', category: '腕' }, { name: 'フロントレイズ', category: '肩' }, { name: 'ワンハンドロウ', category: '背中' },
-];
+export const ORDER = ['rdl', 'bulgarian', 'squat', 'lunge', 'jump_squat', 'box_jump', 'mb_throw', 'russian_twist', 'crunch', 'one_arm_row', 'bench_press', 'bench_dips', 'shoulder_press', 'side_raise', 'front_raise', 'arm_curl'];
+export const COMING = [];
