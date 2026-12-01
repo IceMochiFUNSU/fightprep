@@ -1,4 +1,4 @@
-// Fight Prep — 3D 筋トレビューア
+// SECOND — 3D 筋トレビューア
 // 人体モデル: Quaternius "Universal Base Characters" (CC0 1.0)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

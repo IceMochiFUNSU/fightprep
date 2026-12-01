@@ -1,8 +1,8 @@
-// Fight Prep service worker
+// SECOND service worker
 // アプリ本体は「ネット優先」：更新をすぐ反映し、電波がない時だけ保存版を使う
-const CACHE = 'fightprep-0.9.3';
+const CACHE = 'fightprep-0.9.4';
 const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './exercise.html',
-  './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+  './icons/icon-180.png?v=2', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>種目 | Fight Prep</title>
+<title>種目 | SECOND</title>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -226,7 +226,7 @@ const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = fals
 if (QS.get('today')) {
   $('#detail').remove(); $('#today').hidden = false;
   if (EMBED) $('#back').style.visibility = 'hidden';
-  document.title = '今日の筋トレ | Fight Prep';
+  document.title = '今日の筋トレ | SECOND';
   const now = new Date(), TODAY = dk(Date.now());
   $('#tdDate').textContent = `${now.getMonth() + 1}/${now.getDate()}（${'日月火水木金土'[now.getDay()]}）・全${ORDER.length}種目`;
   let draft = loadDraft(), openEx = null, rpe = null;
@@ -344,7 +344,7 @@ const mname = (k) => { const [b, side] = k.split('@'); return MUSCLES[b].name + 
 // ── 一覧モード（?ex なし）
 if (!ex) {
   $('#detail').remove(); $('#today').remove(); $('#list').hidden = false; $('#toList').textContent = '今日の筋トレ ›'; $('#toList').href = 'exercise.html?today=1';
-  document.title = '筋トレ図鑑 | Fight Prep';
+  document.title = '筋トレ図鑑 | SECOND';
   if (EMBED) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; $('#toList').remove(); }
   const card = (e) => `<a class="card" href="exercise.html?ex=${e.id}&from=list"><div class="k">${esc(e.category)}</div><div class="n">${esc(e.name)}</div><div class="e">${esc(e.primary.map(k => MUSCLES[k.split('@')[0]].name).join('・'))}</div><span class="tag">3D</span></a>`;
   $('#grid').innerHTML = GROUPS.map(g => `<div class="gh">${g.name}</div>` + g.ids.map(k => card(EXERCISES[k])).join('')).join('')
@@ -359,7 +359,7 @@ else if (QS.get('from') === 'list') { $('#back').href = 'exercise.html'; $('#bac
 else if (EMBED) { $('#back').href = 'exercise.html?today=1'; $('#back').textContent = '‹ 今日の筋トレ'; }
 else if (history.length > 1 && document.referrer.startsWith(location.origin)) { $('#back').onclick = (e) => { e.preventDefault(); history.back(); }; }
 // ── テキスト部分
-document.title = ex.name + ' | Fight Prep';
+document.title = ex.name + ' | SECOND';
 $('#cat').textContent = ex.category + ' ・ ' + ex.equip + ' ・ ' + ex.priority;
 $('#name').textContent = ex.name; $('#en').textContent = ex.en;
 $('#legend').innerHTML = `<div class="lg"><span class="dot d1"></span>主に効く</div><div class="lg"><span class="dot d2"></span>補助</div>`;

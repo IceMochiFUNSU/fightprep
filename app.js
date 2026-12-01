@@ -1,11 +1,11 @@
 'use strict';
 /* =========================================================
-   Fight Prep — GPS計測 試作版
+   SECOND — GPS計測 試作版
    周回リピート（区間タイム自動計測・ゴール自動停止）
    試合模擬（1分 / 30秒 / 1分）
    ========================================================= */
 
-const APP_VERSION = '0.9.3（試作）';
+const APP_VERSION = '0.9.4（試作）';
 const STORE_KEY = 'fightprep.v1';
 const DEFAULT_CENTER = { lat: 35.5430, lng: 139.5170 }; // 青葉台周辺（GPS取得までの仮の中心）
 const SIM_PHASES = [
@@ -838,7 +838,7 @@ async function exportData() {
   const name = `fightprep-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Fight Prep バックアップ' }); return; }
+    try { await navigator.share({ files: [file], title: 'SECOND バックアップ' }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
@@ -1285,7 +1285,7 @@ function showView(v) {
   if (v === 'strength') {
     // 初回に読み込む。表示中にもう一度タブを押したら「今日の筋トレ」へ戻す
     const f = $('#stFrame');
-    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.9.3');
+    if (!f.getAttribute('src') || wasActive) f.setAttribute('src', 'exercise.html?today=1&v=0.9.4');
   }
   if (v === 'home') renderHome();
   if (v === 'run') setTimeout(() => runMap.invalidateSize(), 50);
